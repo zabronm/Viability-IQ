@@ -1,0 +1,238 @@
+@page "/settings/clients-businesses"
+@using ViabilityIQ.Application.Dtos
+@using ViabilityIQ.Shared.SharedModels
+@using ViabilityIQ.Web.Components.CommonComponents
+
+<div class="p-0 position-relative">
+    <PageHeading _pageTitle="Clients & Businesses"
+                 CurrentPage="PageType.ClientsBusinesses"
+                 _pageHeading="Clients & Businesses" />
+
+    <main class="cbw-page p-2 bg-white mt-2 mb-4">
+        <div class="cbw-toolbar">
+            <button type="button" class="zdt-add-button" @onclick="OpenNewClientAndBusinessAsync">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>New client &amp; business</span>
+            </button>
+            <div class="cbw-toolbar-copy">
+                <strong>Client &amp; business register</strong>
+                <span>@TotalItemCount.ToString("N0") client record@(TotalItemCount == 1 ? "" : "s") · expand a row to view businesses</span>
+            </div>
+            <label class="cbw-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <span class="visually-hidden">Search clients and businesses</span>
+                <input type="search" placeholder="Search clients or businesses..."
+                       @bind="_searchText" @bind:event="oninput" @bind:after="HandleSearchChangedAsync" />
+            </label>
+        </div>
+
+        <div class="app-workspace-shell cbw-workspace">
+            @if (_isLoading)
+            {
+                <div class="text-center p-4" role="status">
+                    <span class="spinner-border text-primary" aria-hidden="true"></span>
+                    <span class="visually-hidden">Loading clients and businesses...</span>
+                </div>
+            }
+            else if (!string.IsNullOrWhiteSpace(_loadError))
+            {
+                <div class="alert alert-danger" role="alert">
+                    @_loadError
+                    <button type="button" class="btn btn-sm btn-outline-danger ms-2" @onclick="LoadWorkspaceAsync">Retry</button>
+                </div>
+            }
+            else
+            {
+                @if (VisibleClients.Count == 0)
+                {
+                    <div class="cbw-empty-state">
+                        @if (_clients.Count == 0)
+                        {
+                            <i class="bi bi-people" aria-hidden="true"></i>
+                            <span>No clients have been registered yet.</span>
+                            <button type="button" class="cbw-inline-action" @onclick="OpenNewClientAndBusinessAsync">
+                                Register a client and business
+                            </button>
+                        }
+                        else
+                        {
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <span>No clients or businesses match your search.</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive cbw-table-frame">
+                        <table class="table table-sm align-middle mb-0 cbw-table">
+                            <thead>
+                                <tr>
+                                    <th class="cbw-client-column">Client / owner</th>
+                                    <th>Business portfolio</th>
+                                    <th class="cbw-count-column">Businesses</th>
+                                    <th class="cbw-actions-column">Client actions</th>
+                                </tr>
+                            </thead>
+                            @foreach (var client in PageClients)
+                            {
+                                <tbody class="cbw-client-group" @key="client.ClientId">
+                                    <tr class="cbw-client-row">
+                                        <td>
+                                            <button type="button" class="cbw-expand-button"
+                                                    aria-expanded="@IsClientExpanded(client.ClientId)"
+                                                    aria-label="@($"{(IsClientExpanded(client.ClientId) ? "Collapse" : "Expand")} {client.ClientName}")"
+                                                    @onclick="() => ToggleClient(client.ClientId)">
+                                                <i class="bi @(IsClientExpanded(client.ClientId) ? "bi-chevron-down" : "bi-chevron-right")"
+                                                   aria-hidden="true"></i>
+                                            </button>
+                                            <span class="cbw-client-avatar"><i class="bi bi-person"></i></span>
+                                            <span class="cbw-client-identity">
+                                                <strong>@client.ClientName</strong>
+                                                <small>@(client.Client?.ClientTypeName ?? "Client profile") · @(client.Client?.Mobile ?? "No mobile recorded")</small>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            @if (client.Businesses.Count > 0)
+                                            {
+                                                <span class="cbw-portfolio-preview">@GetPortfolioPreview(client.Businesses)</span>
+                                                @if (client.Businesses.Count > 2)
+                                                {
+                                                    <span class="cbw-more-count">+@(client.Businesses.Count - 2) more</span>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="cbw-muted">No businesses linked yet</span>
+                                            }
+                                        </td>
+                                        <td class="cbw-count-cell">
+                                            <span class="cbw-count-pill">@client.Businesses.Count</span>
+                                            <span class="cbw-muted">business@(client.Businesses.Count == 1 ? "" : "es")</span>
+                                        </td>
+                                        <td class="cbw-client-actions">
+                                            @if (client.Client is not null)
+                                            {
+                                                <button type="button" class="cbw-action-button"
+                                                        title="Edit client"
+                                                        aria-label="@($"Edit {client.ClientName}")"
+                                                        @onclick="() => OpenClientAsync(client.Client.ClientId)">
+                                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                </button>
+                                                <button type="button" class="cbw-action-button cbw-action-primary"
+                                                        title="Add business"
+                                                        aria-label="@($"Add business for {client.ClientName}")"
+                                                        disabled="@(!client.IsActive)"
+                                                        @onclick="() => OpenBusinessAsync(0, client.Client.ClientId)">
+                                                    <i class="bi bi-building-add" aria-hidden="true"></i>
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+
+                                    @if (IsClientExpanded(client.ClientId))
+                                    {
+                                        <tr class="cbw-business-detail-row">
+                                            <td colspan="4">
+                                                @if (client.Businesses.Count == 0)
+                                                {
+                                                    <div class="cbw-empty-businesses">
+                                                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                                        <span>No businesses are linked to this client yet.</span>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="cbw-business-grid">
+                                                        <div class="cbw-business-grid-heading" aria-hidden="true">
+                                                            <span>Business / activity</span>
+                                                            <span>Sector / reference</span>
+                                                            <span>Status</span>
+                                                            <span>Business actions</span>
+                                                        </div>
+                                                        @foreach (var business in client.Businesses)
+                                                        {
+                                                            <div class="cbw-business-row" @key="business.BusinessId">
+                                                                <div class="cbw-business-identity">
+                                                                    <span class="cbw-business-avatar"><i class="bi bi-buildings" aria-hidden="true"></i></span>
+                                                                    <span>
+                                                                        <strong>@(business.BusinessName ?? "Unnamed business")</strong>
+                                                                        <small>@(business.CityTown ?? "Location not recorded")</small>
+                                                                    </span>
+                                                                </div>
+                                                                <div class="cbw-business-reference">
+                                                                    <strong>@(business.BusinessSectorName ?? "Sector not specified")</strong>
+                                                                    <small>@(string.IsNullOrWhiteSpace(business.BusinessCode) ? "Reference pending" : business.BusinessCode)</small>
+                                                                </div>
+                                                                <div>
+                                                                    <span class="cbw-status-pill @(business.Active ? "cbw-status-active" : "cbw-status-inactive")">
+                                                                        @(business.Active ? "Active" : "Inactive")
+                                                                    </span>
+                                                                </div>
+                                                                <div class="cbw-business-actions">
+                                                                    <button type="button" class="cbw-action-button"
+                                                                            @onclick="() => OpenBusinessAsync(business.BusinessId)">
+                                                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                                                        <span>Edit</span>
+                                                                    </button>
+                                                                    <button type="button" class="cbw-action-button cbw-action-primary"
+                                                                            disabled="@(!business.Active)"
+                                                                            @onclick="() => StartAssessmentAsync(business.BusinessId)">
+                                                                        <i class="bi bi-clipboard2-plus" aria-hidden="true"></i>
+                                                                        <span>Assess</span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            }
+                        </table>
+                    </div>
+                }
+
+                <footer class="zdt-footer cbw-footer">
+                    <div class="zdt-page-size cbw-page-size">
+                        <label for="cbw-page-size">Rows per page</label>
+                        <select id="cbw-page-size" value="@_pageSize" @onchange="ChangePageSizeAsync">
+                            @foreach (var size in PageSizeOptions)
+                            {
+                                <option value="@size">@size</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="zdt-page-summary cbw-page-summary">
+                        Showing <strong>@StartRecordIndex–@EndRecordIndex</strong>
+                        of <strong>@TotalItemCount.ToString("N0")</strong>
+                    </div>
+                    <nav class="zdt-pagination cbw-pagination" aria-label="Client and business pagination">
+                        <button type="button" @onclick="() => ChangePageAsync(1)"
+                                disabled="@(_currentPage <= 1 || _isLoading)" title="First page">
+                            <i class="bi bi-chevron-bar-left" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" @onclick="() => ChangePageAsync(_currentPage - 1)"
+                                disabled="@(_currentPage <= 1 || _isLoading)" title="Previous page">
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                        </button>
+                        <span>Page <strong>@_currentPage</strong> of <strong>@TotalPages</strong></span>
+                        <button type="button" @onclick="() => ChangePageAsync(_currentPage + 1)"
+                                disabled="@(_currentPage >= TotalPages || _isLoading)" title="Next page">
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" @onclick="() => ChangePageAsync(TotalPages)"
+                                disabled="@(_currentPage >= TotalPages || _isLoading)" title="Last page">
+                            <i class="bi bi-chevron-bar-right" aria-hidden="true"></i>
+                        </button>
+                    </nav>
+                </footer>
+            }
+        </div>
+    </main>
+
+    <footer class="py-4 bg-light mt-auto">
+        <BFooter />
+    </footer>
+</div>
