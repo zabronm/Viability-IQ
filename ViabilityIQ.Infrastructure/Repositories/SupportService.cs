@@ -429,6 +429,7 @@ public sealed class SupportService(
                     reference,
                     sessionService.UserName,
                     sessionService.UserEmail),
+                SenderProfile = EmailSenderProfile.Support,
                 Attachments = emailAttachments
             },
             cancellationToken);

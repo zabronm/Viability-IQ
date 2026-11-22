@@ -50,7 +50,7 @@ public sealed class ContactService(
         var reference = $"VIQ-WEB-{leadSubmissionId:D6}";
 
         var recipient = configuration["Website:ContactRecipient"]
-            ?? configuration["EmailSettings:SenderAddress"];
+            ?? configuration["EmailSettings:GeneralSenderAddress"];
         if (string.IsNullOrWhiteSpace(recipient))
         {
             logger.LogError(
@@ -64,7 +64,8 @@ public sealed class ContactService(
             {
                 RecipientAddress = recipient,
                 SubjectTitle = $"Website enquiry [{request.Subject}] - {reference}",
-                MessageBodyText = BuildEmailBody(lead, reference)
+                MessageBodyText = BuildEmailBody(lead, reference),
+                SenderProfile = EmailSenderProfile.General
             },
             cancellationToken);
 

@@ -57,6 +57,11 @@ public class AuthController : ControllerBase
                 return Redirect("/login?error=InvalidCredentials");
             }
 
+            if (user.EmailConfirmationRequired && !user.EmailConfirmed)
+            {
+                return Redirect("/login?error=EmailNotConfirmed");
+            }
+
             var signInResult = await _signInManager.PasswordSignInAsync(
                 user.UserName!,
                 request.Password,

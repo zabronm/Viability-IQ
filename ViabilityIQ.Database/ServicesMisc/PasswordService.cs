@@ -7,8 +7,10 @@ using System.Text;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Dtos;
 using ViabilityIQ.Application.Dtos.IdentityDtos;
+using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Application.Interfaces.IdentityInterfaces;
 using ViabilityIQ.Shared.DataModels.SecurityDataModels;
+using ViabilityIQ.Shared.SharedModels;
 
 namespace ViabilityIQ.Application.ServicesMisc
 {
@@ -21,6 +23,7 @@ namespace ViabilityIQ.Application.ServicesMisc
 
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<PasswordService> _logger;
+        private readonly IEmailReportingService _emailReportingService;
 
         #endregion
 
@@ -28,10 +31,12 @@ namespace ViabilityIQ.Application.ServicesMisc
 
         public PasswordService(
             UserManager<ApplicationUser> userManager,
-            ILogger<PasswordService> logger)
+            ILogger<PasswordService> logger,
+            IEmailReportingService emailReportingService)
         {
             _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _emailReportingService = emailReportingService ?? throw new ArgumentNullException(nameof(emailReportingService));
         }
 
         #endregion
@@ -145,6 +150,26 @@ namespace ViabilityIQ.Application.ServicesMisc
 
                 result.Success = true;
                 result.Messages.Add("Password has been reset successfully. Please log in with your new password.");
+
+                var notification = await _emailReportingService.SendReportAsync(
+                    new EmailReportRequest
+                    {
+                        RecipientAddress = user.Email ?? string.Empty,
+                        SubjectTitle = "Your ViabilityIQ password was changed",
+                        SenderProfile = EmailSenderProfile.Admin,
+                        MessageBodyText = """
+                            <p>Your ViabilityIQ password was changed successfully.</p>
+                            <p>If you did not make this change, contact support immediately.</p>
+                            """
+                    });
+                if (!notification.Succeeded)
+                {
+                    result.Messages.Add("The password changed, but the notification email could not be delivered. Contact support if you did not make this change.");
+                    _logger.LogError(
+                        "Password changed for user {UserId}, but notification email delivery failed. Reference {Reference}",
+                        user.Id,
+                        notification.Reference);
+                }
 
                 _logger.LogInformation("Password reset successful for user: {Email}", user.Email);
                 return result;
