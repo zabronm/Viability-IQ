@@ -28,11 +28,12 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         private void DistributeAnnualValueEvenly()
         {
             if (BulkAnnualValueTarget <= 0) return;
-            decimal standardizedMonthSlice = Math.Round(BulkAnnualValueTarget / 12m, 0);
-            for (int i = 0; i < 12; i++)
+            decimal standardizedMonthSlice = Math.Round(BulkAnnualValueTarget / 12m, 2, MidpointRounding.AwayFromZero);
+            for (int i = 0; i < 11; i++)
             {
                 FormModel.MonthlyAllocations[i] = standardizedMonthSlice;
             }
+            FormModel.MonthlyAllocations[11] = BulkAnnualValueTarget - standardizedMonthSlice * 11;
             BulkAnnualValueTarget = 0;
         }
 

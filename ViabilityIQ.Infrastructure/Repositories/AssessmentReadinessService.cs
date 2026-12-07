@@ -97,12 +97,9 @@ public sealed class AssessmentReadinessService : IAssessmentReadinessService
             && loan.InterestRatePerAnnum >= 0m
             && loan.RepaymentPeriodMonths > 0
             && loan.StartMonth is >= 1 and <= 12);
-        var directorWagesRecorded = expenses.Any(expense => expense.IsDirectorWages);
-        var legacyDirectorWagesRecorded =
-            (assessment?.MonthlyDirectorWagesAmountTotal ?? 0m) > 0m;
         var assetsComplete = assets.All(asset =>
             !asset.IsDepreciable
-            || (asset.DepreciationRate > 0m && !string.IsNullOrWhiteSpace(asset.DepreciationMethod)));
+            || (asset.DepreciationRate >= 0m && !string.IsNullOrWhiteSpace(asset.DepreciationMethod)));
 
         AssessmentReadinessCheck[] checks =
         [
@@ -143,13 +140,6 @@ public sealed class AssessmentReadinessService : IAssessmentReadinessService
             new("Operating expenses", expenses.Length > 0,
                 $"{expenses.Length} active expense line(s) found.",
                 "Enter the operating expenses required to run the business.", true),
-            new("Director wages", directorWagesRecorded || legacyDirectorWagesRecorded,
-                directorWagesRecorded
-                    ? "Director wages are recorded in the Expenses module."
-                    : legacyDirectorWagesRecorded
-                        ? "Legacy director-wage data is present; move it to an expense line when updating this assessment."
-                        : "No director-wage expense line is recorded.",
-                "Add one Director Wages expense line in Expenses. Enter zero if the business has no director remuneration.", true),
             new("VAT status", assessment?.blVat > 0 || assessment?.VATRate >= 0,
                 $"VAT configuration is recorded at {assessment?.VATRate ?? 0}%.",
                 "Confirm VAT registration and the default rate.", true),

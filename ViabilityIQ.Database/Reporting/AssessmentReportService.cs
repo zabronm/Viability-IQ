@@ -12,6 +12,7 @@ public sealed class AssessmentReportService : IAssessmentReportService
     private readonly ISensitivityAnalysisService _sensitivity;
     private readonly IGenericDataRepository<Assessment> _assessments;
     private readonly IGenericDataRepository<Business> _businesses;
+    private readonly IAssessmentReadinessService _readiness;
     private readonly ILogger<AssessmentReportService> _logger;
 
     public AssessmentReportService(
@@ -19,12 +20,14 @@ public sealed class AssessmentReportService : IAssessmentReportService
         ISensitivityAnalysisService sensitivity,
         IGenericDataRepository<Assessment> assessments,
         IGenericDataRepository<Business> businesses,
+        IAssessmentReadinessService readiness,
         ILogger<AssessmentReportService> logger)
     {
         _projections = projections;
         _sensitivity = sensitivity;
         _assessments = assessments;
         _businesses = businesses;
+        _readiness = readiness;
         _logger = logger;
     }
 
@@ -39,11 +42,13 @@ public sealed class AssessmentReportService : IAssessmentReportService
         cancellationToken.ThrowIfCancellationRequested();
         var assessmentTask = _assessments.GetByIdAsync(assessmentId);
         var projectionTask = _projections.CalculateAsync(assessmentId);
-        await Task.WhenAll(assessmentTask, projectionTask);
+        var readinessTask = _readiness.EvaluateAsync(assessmentId);
+        await Task.WhenAll(assessmentTask, projectionTask, readinessTask);
 
         var assessment = await assessmentTask
             ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
         var projection = await projectionTask;
+        var readiness = await readinessTask;
         var months = projection.Months
             .Where(month => month.MonthNumber >= startMonth && month.MonthNumber <= endMonth)
             .OrderBy(month => month.MonthNumber)
@@ -71,7 +76,7 @@ public sealed class AssessmentReportService : IAssessmentReportService
         }
 
         var definition = ReportCatalogue.Get(reportType);
-        var ready = assessment.blSales > 0 && assessment.blExpenses > 0;
+        var ready = readiness.CanComplete;
         var readinessWarnings = new List<string>();
         if (!ready)
         {
@@ -102,7 +107,7 @@ public sealed class AssessmentReportService : IAssessmentReportService
             Sections = reportType switch
             {
                 ReportType.AssessmentSummary =>
-                    BuildSummary(assessment, business, projection, months, risks),
+                    BuildSummary(assessment, business, projection, months, risks, readiness.Score),
                 ReportType.ProfitAndLoss =>
                     [BuildProfitAndLoss(months, assessment.AssessmentStartDate)],
                 ReportType.Cashflow =>
@@ -122,7 +127,8 @@ public sealed class AssessmentReportService : IAssessmentReportService
         Business? business,
         CashflowProjectionResult projection,
         IReadOnlyList<CashflowProjectionMonth> months,
-        SensitivityRiskResult? risks)
+        SensitivityRiskResult? risks,
+        int readinessScore)
     {
         var revenue = months.Sum(x => x.Revenue);
         var grossProfit = months.Sum(x => x.GrossProfit);
@@ -134,11 +140,13 @@ public sealed class AssessmentReportService : IAssessmentReportService
         var shortfall = Math.Max(0m, -minimumMonth.ClosingBank);
         var closingMonth = months[^1];
         var grossMargin = revenue == 0m ? (decimal?)null : grossProfit / revenue;
-        var netAssets = closingMonth.TotalAssets - closingMonth.CurrentLiabilities;
+        var netAssets = closingMonth.TotalAssets
+            - closingMonth.CurrentLiabilities
+            - closingMonth.ClosingLoanBalance;
         var minimumPeriod = ProjectPeriodMapper.GetMonth(
             assessment.AssessmentStartDate, minimumMonth.MonthNumber).CalendarLabel;
         var status = DetermineStatus(projection, pbt, closing, closingMonth.CurrentRatio);
-        var profile = BuildProfile(assessment, business);
+        var profile = BuildProfile(assessment, business, readinessScore);
         var findings = BuildFindings(
             projection, risks, pbt, minimumMonth, closingMonth, minimumPeriod).Take(8).ToArray();
 
@@ -420,7 +428,10 @@ public sealed class AssessmentReportService : IAssessmentReportService
 
     private static ReportTableRow Heading(string label) => new(label, [], IsHeading: true);
 
-    private static IReadOnlyList<ReportMetric> BuildProfile(Assessment assessment, Business? business)
+    private static IReadOnlyList<ReportMetric> BuildProfile(
+        Assessment assessment,
+        Business? business,
+        int readinessScore)
     {
         var metrics = new List<ReportMetric>();
         if (business is not null)
@@ -433,7 +444,7 @@ public sealed class AssessmentReportService : IAssessmentReportService
             metrics.Add(new("VAT registered", business.IsVATRegistered ? "Yes" : "No"));
         }
         metrics.Add(new("Assessment status ID", assessment.StatusId.ToString()));
-        metrics.Add(new("Assessment progress", $"{assessment.ProgressPercentage}%"));
+        metrics.Add(new("Projection readiness", $"{readinessScore}%"));
         return metrics;
     }
 

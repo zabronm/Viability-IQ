@@ -131,6 +131,7 @@
                             <label for="@($"expenseProjectionMonth{index + 1}")">Month @(index + 1)</label>
                             <InputDecimal2 id="@($"expenseProjectionMonth{index + 1}")"
                                            class="viq-form-control"
+                                           UpdateOnInput="true"
                                            step="0.01"
                                            @bind-Value="MonthlyValues[index]" />
                         </div>

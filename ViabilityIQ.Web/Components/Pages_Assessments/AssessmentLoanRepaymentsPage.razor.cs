@@ -24,6 +24,10 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         [Inject] ZabOffCanvasService zabCanvasService { get; set; } = default!;
         [Inject] ISessionService? sessionService { get; set; }
         [Inject] MasterDataService? ViqCrudService { get; set; }
+        [Inject] IGenericDataRepository<AssessmentLoan>? LoanRepository { get; set; }
+        [Inject] IGenericDataRepository<AssessmentLoanRepayment>? LoanRepaymentRepository { get; set; }
+        [Inject] IGenericDataRepository<LoanType>? LoanTypeRepository { get; set; }
+        [Inject] IGenericDataRepository<Bank>? BankRepository { get; set; }
         [Inject] IProjectionStateManager? projectionStateManager { get; set; }
         [Inject] ILogger<AssessmentLoanRepaymentsPage>? Logger { get; set; }
         #endregion
@@ -45,6 +49,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         private string SearchQuery { get; set; } = string.Empty;
         private long SelectedLoanTypeId { get; set; } = 0;
         private bool IsLoading { get; set; } = false;
+        private string? LoadError { get; set; }
         private string ActivePanelTitle { get; set; } = "Loan Administration Module";
         private long LoadedAssessmentId { get; set; }
         private bool IsProjectionSubscribed { get; set; }
@@ -133,68 +138,73 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             try
             {
                 IsLoading = true;
+                LoadError = null;
                 StateHasChanged();
 
                 Logger?.LogDebug("Loading loan repayments for assessment {AssessmentId}", AssessmentId);
 
-                var rawData = await ViqCrudService!.GetListAsync<AssessmentLoanRepaymentDto>(
-                    "vw_assessment_loan_repayment_list",
-                    new { AssessmentId, Active = true },
-                    "AssessmentLoanId"
-                );
+                var loansTask = LoanRepository!.GetAllAsync(
+                    loan => loan.AssessmentId == AssessmentId && loan.Active);
+                var repaymentsTask = LoanRepaymentRepository!.GetAllAsync(
+                    repayment => repayment.AssessmentId == AssessmentId && repayment.Active);
+                var loanTypesTask = LoanTypeRepository!.GetAllAsync(loanType => loanType.Active);
+                var banksTask = BankRepository!.GetAllAsync(bank => bank.Active);
+                await Task.WhenAll(loansTask, repaymentsTask, loanTypesTask, banksTask);
 
-                if (rawData != null && rawData.Any())
-                {
-                    LoanProfilesDataset = rawData
-                        .GroupBy(x => x.AssessmentLoanId)
-                        .Select(group =>
+                var repaymentsByLoan = (await repaymentsTask)
+                    .GroupBy(repayment => repayment.AssessmentLoanId)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group
+                            .GroupBy(repayment => repayment.MetricTypeId)
+                            .ToDictionary(
+                                metricGroup => metricGroup.Key,
+                                metricGroup => metricGroup
+                                    .OrderByDescending(repayment => repayment.ModifiedDate)
+                                    .First()));
+                var loanTypes = (await loanTypesTask)
+                    .ToDictionary(loanType => loanType.LoanTypeId, loanType => loanType.LoanTypeName);
+                var banks = (await banksTask)
+                    .ToDictionary(bank => bank.BankId, bank => bank.BankName);
+
+                LoanProfilesDataset = (await loansTask)
+                    .Select(loan =>
+                    {
+                        repaymentsByLoan.TryGetValue(loan.AssessmentLoanId, out var metrics);
+                        metrics ??= new Dictionary<int, AssessmentLoanRepayment>();
+                        metrics.TryGetValue(1, out var expectedRow);
+                        metrics.TryGetValue(2, out var interestRow);
+                        metrics.TryGetValue(3, out var extraRow);
+
+                        return new LoanRepaymentRowViewModel
                         {
-                            var expectedRow = group.FirstOrDefault(r => r.MetricTypeId == 1);
-                            var interestRow = group.FirstOrDefault(r => r.MetricTypeId == 2);
-                            var extraRow = group.FirstOrDefault(r => r.MetricTypeId == 3);
-
-                            var firstRow = group.First();
-
-                            var monthlyCells = new List<RepaymentMetricCell>();
-                            for (int i = 1; i <= 12; i++)
-                            {
-                                decimal expVal = GetMonthVal(expectedRow, i);
-                                decimal intVal = GetMonthVal(interestRow, i);
-                                decimal extVal = GetMonthVal(extraRow, i);
-
-                                monthlyCells.Add(new RepaymentMetricCell
+                            LoanId = loan.AssessmentLoanId,
+                            LoanAmount = loan.LoanAmount,
+                            LoanTypeName = loanTypes.GetValueOrDefault(loan.LoanTypeId) ?? "Unnamed Loan Profile",
+                            BankName = banks.GetValueOrDefault(loan.BankId) ?? "Unknown Institution",
+                            StartMonth = loan.StartMonth,
+                            MonthlyData = Enumerable.Range(1, 12)
+                                .Select(month => new RepaymentMetricCell
                                 {
-                                    Expected = expVal,
-                                    Interest = intVal,
-                                    Extra = extVal
-                                });
-                            }
+                                    Expected = GetMonthVal(expectedRow, month),
+                                    Interest = GetMonthVal(interestRow, month),
+                                    Extra = GetMonthVal(extraRow, month)
+                                })
+                                .ToList()
+                        };
+                    })
+                    .OrderBy(loan => loan.LoanTypeName)
+                    .ToList();
 
-                            return new LoanRepaymentRowViewModel
-                            {
-                                LoanId = group.Key,
-                                LoanAmount = firstRow.LoanAmount,
-                                LoanTypeName = firstRow.LoanTypeName ?? "Unnamed Loan Profile",
-                                BankName = firstRow.BankName ?? "Unknown Institution",
-                                StartMonth = firstRow.StartMonth,
-                                MonthlyData = monthlyCells
-                            };
-                        }).ToList();
-
-                    Logger?.LogInformation(
-                        "Loaded {LoanCount} loan profiles for assessment {AssessmentId}",
-                        LoanProfilesDataset.Count, AssessmentId);
-                }
-                else
-                {
-                    LoanProfilesDataset = new();
-                    Logger?.LogWarning("No loan profiles found for assessment {AssessmentId}", AssessmentId);
-                }
+                Logger?.LogInformation(
+                    "Loaded {LoanCount} loan profiles for assessment {AssessmentId}",
+                    LoanProfilesDataset.Count, AssessmentId);
             }
             catch (Exception ex)
             {
                 Logger?.LogError(ex, "Error loading loan repayments for assessment {AssessmentId}", AssessmentId);
-                _Toast?.ShowError("Could not retrieve loan repayment schedules.", sessionService?.AppTitle ?? "Viability.IQ");
+                LoadError = "Loan schedules could not be loaded. Refresh the page or contact support if the problem continues.";
+                _Toast?.ShowError(LoadError, sessionService?.AppTitle ?? "Viability.IQ");
                 LoanProfilesDataset = new();
             }
             finally
@@ -204,26 +214,8 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             }
         }
 
-        private decimal GetMonthVal(AssessmentLoanRepaymentDto? row, int monthIndex)
-        {
-            if (row == null) return 0m;
-            return monthIndex switch
-            {
-                1 => row.Month_1,
-                2 => row.Month_2,
-                3 => row.Month_3,
-                4 => row.Month_4,
-                5 => row.Month_5,
-                6 => row.Month_6,
-                7 => row.Month_7,
-                8 => row.Month_8,
-                9 => row.Month_9,
-                10 => row.Month_10,
-                11 => row.Month_11,
-                12 => row.Month_12,
-                _ => 0m
-            };
-        }
+        private static decimal GetMonthVal(AssessmentLoanRepayment? row, int monthIndex) =>
+            row?.MonthlyValues.ElementAtOrDefault(monthIndex - 1) ?? 0m;
 
         private string FormatLoanName(string name)
         {

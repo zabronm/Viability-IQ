@@ -157,7 +157,9 @@ public partial class AssessmentBalanceSheetPage : ComponentBase, IDisposable
         var closing = projection.Months.OrderBy(month => month.MonthNumber).Last();
         var alerts = new List<BalanceSheetAlert>();
         var equity = closing.ShareCapital + closing.RetainedEarningsBeforeTax;
-        var netAssets = closing.TotalAssets - closing.CurrentLiabilities;
+        var netAssets = closing.TotalAssets
+            - closing.CurrentLiabilities
+            - closing.ClosingLoanBalance;
         var overdraftMonths = projection.Months.Count(month => month.ClosingBank < 0m);
         var currentAssetBase = Math.Max(closing.CurrentAssets, 1m);
 

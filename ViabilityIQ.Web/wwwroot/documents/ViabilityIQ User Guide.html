@@ -324,6 +324,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
                 <li><a href="#assessment-mode">6.0 Mode and international settings</a></li>
                 <li><a href="#open-assessment">6.1 Open and navigate</a></li>
                 <li><a href="#lifecycle">6.2 Readiness, review and closing</a></li>
+                <li><a href="#assessment-versioning">6.3 Assessment snapshots and versioning</a></li>
             </ul>
         </li>
         <li><a href="#assumptions"><span>7. Assumptions &amp; Readiness</span></a></li>
@@ -614,8 +615,8 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     <ul>
         <li><strong>Trading:</strong> use for businesses that buy and resell goods. Enter opening stock and monthly stock purchases/additions.</li>
         <li><strong>Service:</strong> use for service businesses such as software development or consulting. Stock is not projected; record service delivery and operating costs in Expenses.</li>
-        <li><strong>Manufacturing — Simplified:</strong> enter planned units and a standard cost per unit for finished-goods inventory valuation. Record actual materials, labor and other production spending in Expenses; mark direct production costs so they appear as cost of goods sold, enable <strong>Post to cashbook</strong> for expected cash outflows and set VAT treatment there. Leave overhead unmarked. Expense entries do not create an automatic supplier-credit schedule. The mode does not model a bill of materials, work in progress or detailed production overhead.</li>
-        <li><strong>Manufacturing — Detailed:</strong> displayed as a future option and is not currently available.</li>
+        <li><strong>Manufacturing:</strong> the current supported method is <strong>Monthly Estimates</strong>. Enter opening raw-material quantities/values and monthly purchases and closing quantities. Also enter opening and monthly closing work in progress (WIP) and finished-goods values for each Sales Category. The projection derives material consumption, production cost transferred to finished goods and cost of goods sold, and flags inconsistent estimates. BOM-based and job-based methods are planned and are not available yet.</li>
+        <li><strong>Manufacturing (legacy simplified):</strong> available only when opening an existing assessment created with the older method. It retains its planned-unit and standard-unit-cost inventory approach; it does not model raw-material quantities, WIP or detailed production balances. Record actual production spending in Expenses and mark direct production costs appropriately.</li>
     </ul>
     <p>Choose the assessment's country/English locale and reporting currency at registration. The locale controls date, number and monetary formatting in assessment-aware displays; interface text remains English in this release. The currency is a display/reporting designation only. Viability.IQ does not convert amounts between currencies, so enter all monetary inputs in the one selected currency.</p>
 
@@ -644,12 +645,16 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li>Select <strong>Mark Complete</strong> only when the status is Ready for Review and the review is finished.</li>
         <li>If an authorised correction is later required, use <strong>Re-open</strong>; the case returns to In Progress and completion details are cleared.</li>
     </ol>
+    <h3 id="assessment-versioning">Assessment snapshots and versioning</h3>
+    <p>When an assessment is marked complete, Viability.IQ saves a frozen snapshot of its projection. Projection-based screens and reports use that saved result for the completed assessment, so later changes to calculation rules do not silently recalculate that completed projection. Older completed assessments created before frozen snapshots were introduced may still use current assessment data and calculation rules; reports identify this legacy case with a warning.</p>
+    <div class="warning"><strong>This is not a version history:</strong> Viability.IQ currently stores one completed projection snapshot per assessment, not a series of numbered revisions or a full audit copy of every input. Re-opening an assessment clears its completed snapshot; completing it again creates a fresh snapshot and does not preserve the earlier one as a selectable version.</div>
+    <p>If you need to keep the completed result, export or save the relevant reports before re-opening. For a separate forecast or period, create a separate assessment record and enter its data independently; the application does not automatically clone an assessment as a new version.</p>
 
     <h2 id="assumptions">7. Assumptions and Projection Readiness</h2>
     <p>Assumptions define the opening position and the expected behaviour that cannot be derived reliably from monthly records alone.</p>
     <table>
         <tr><th>Area</th><th>What to confirm</th></tr>
-        <tr><td>Opening position</td><td>Opening bank, stock-item balances, debtors, creditors, VAT, other current assets/liabilities, asset balances, share capital and retained earnings agree to supporting records. Opening stock is calculated from the stock items you register.</td></tr>
+        <tr><td>Opening position</td><td>Opening bank, stock, debtors, creditors, VAT, other current assets/liabilities, asset balances, share capital and retained earnings agree to supporting records. Opening stock is calculated from active stock items, or, for detailed Manufacturing assessments, from raw materials, work in progress and finished goods.</td></tr>
         <tr><td>Sales</td><td>Growth rate/start month, cash Sales share, income classification and fallback cost of Sales are reasonable.</td></tr>
         <tr><td>Debtors and creditors</td><td>Ageing distribution, payment timing, bad debt and VAT inclusion reflect actual trading behaviour.</td></tr>
         <tr><td>Expenses and wages</td><td>Expense escalation, contingency, director numbers, wages and increase timing are supported.</td></tr>
@@ -680,7 +685,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li>Deactivate an asset only when it should no longer participate in the active projection; retain records needed for history.</li>
     </ol>
     <p>Months before a planned acquisition do not carry the asset. The acquisition month introduces the value and depreciation follows the configured treatment.</p>
-    <div class="note"><strong>Monthly asset values:</strong> each month's opening net book value follows the previous month's closing value. Monthly movements update gross value, and depreciation accumulates month by month, reducing net book value. The asset details, movement editor and projected Balance Sheet use the recalculated monthly schedule. Save movement edits to persist the updated schedule.</div>
+    <div class="note"><strong>Monthly asset values:</strong> each month's opening net book value follows the previous month's closing value. Monthly movements update gross value, and depreciation accumulates month by month, reducing net book value. The asset details, movement editor, Assets Summary and projected Balance Sheet use the same monthly closing-value calculation. A depreciable asset may have a zero depreciation rate, but it still needs a depreciation method. Save movement edits to persist the updated schedule.</div>
 
     <h2 id="sales">9.2 Sales and other income</h2>
     <ol>
@@ -702,25 +707,26 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     </ul>
 
     <h2 id="stock">9.4 Stock management</h2>
-    <p>Stock Management behaves according to the assessment mode. Trading assessments record inventory items and monthly purchases. Manufacturing — Simplified assessments record finished-goods opening values, standard unit costs and planned monthly production quantities. Service assessments do not use stock.</p>
+    <p>Stock Management behaves according to the assessment mode. Trading assessments record stock items and purchases or month-end stock values. Current Manufacturing assessments use Monthly Estimates for raw materials, WIP and finished goods. Existing legacy simplified Manufacturing assessments use finished-goods opening values, standard unit costs and planned monthly production quantities. Service assessments do not use stock.</p>
     <ol>
-        <li>For Trading or Manufacturing — Simplified, open <strong>Stock Management</strong> and choose <strong>Add Stock Item</strong> (or <strong>Add Manufactured Product</strong>).</li>
-        <li>Enter a clear item/product name, select its Sales Category and record its opening balance at the assessment start date, supported by an opening stock count or accounting records.</li>
-        <li>For Trading, enter monthly purchases/additions. For Manufacturing — Simplified, enter standard production cost per unit and planned production units for Months 1–12.</li>
-        <li>Save one row per inventory item/product. The Opening Stock figure in Opening Balances is a read-only total from the active stock rows; do not enter it again.</li>
-        <li>Review the projected closing inventory and stock-shortfall alert with the Sales and cost assumptions. Correct the source item, production plan, purchase plan or opening balance rather than entering a duplicate total.</li>
+        <li>Open <strong>Stock Management</strong>. For Trading, add a stock item; for legacy simplified Manufacturing, add a manufactured product. For current Manufacturing, use the Monthly Estimates input panel.</li>
+        <li>For Trading, enter each item's opening balance and monthly purchases, or use the available month-end stock values at cost. For current Manufacturing, enter raw-material opening quantity/value, monthly purchase quantity/value and month-end quantity; then enter opening and month-end WIP and finished-goods values for each Sales Category.</li>
+        <li>For legacy simplified Manufacturing, enter standard production cost per unit and planned production units for Months 1–12. This legacy method is not the current detailed manufacturing workflow.</li>
+        <li>Save the source records. Opening Stock in Opening Balances is read-only: it totals active Trading stock items, or, for current Manufacturing, raw-material opening value plus opening WIP and finished goods. Do not enter that total again.</li>
+        <li>For current Manufacturing, confirm the opening and monthly inventory estimates, including intentional zero values. Review projection alerts for missing balances or reconciliation differences. For Trading and legacy simplified Manufacturing, review projected closing stock and stock-shortfall alerts.</li>
     </ol>
     <div class="note"><strong>Trading:</strong> closing inventory rolls forward from opening stock plus monthly purchases less estimated cost of Sales. Category markup is used where available, otherwise the configured fallback cost-of-sales assumption is used.</div>
-    <div class="note"><strong>Manufacturing — Simplified:</strong> planned production units multiplied by standard unit cost add to finished-goods inventory. Existing cost-of-sales assumptions estimate inventory consumed as products are sold; this estimate reduces stock but is not a second P&amp;L expense. Mark direct production costs on Expense lines to classify actual costs as cost of goods sold; leave overhead unmarked so it remains operating expense. Select <strong>Post to cashbook</strong> when an expense is expected to be paid during the projection, and configure its VAT treatment. Expense entries do not create an automatic supplier-credit schedule. If markup or fallback cost assumptions are missing, review the stock-shortfall warning and projections carefully.</div>
-    <div class="warning"><strong>Manufacturing limitation:</strong> this is not a detailed production costing model. It does not separately calculate raw materials, work in progress, bills of materials, labor allocation or production overhead.</div>
+    <div class="note"><strong>Manufacturing — Monthly Estimates:</strong> raw-material consumption is estimated from opening quantity/value, purchases and month-end quantity. Direct production-cost expenses are combined with material consumption and WIP movement to derive completed production cost; opening and closing finished goods then determine cost of goods sold. Review reconciliation alerts and confirm estimates for every Sales Category. This method does not use a bill of materials or allocate labor/overhead by product or job.</div>
+    <div class="note"><strong>Manufacturing — legacy simplified:</strong> planned production units multiplied by standard unit cost add to finished-goods inventory. Existing cost-of-sales assumptions estimate inventory consumed as products are sold. Mark direct production costs on Expense lines to classify actual costs as cost of goods sold; leave overhead unmarked so it remains operating expense. Select <strong>Post to cashbook</strong> when an expense is expected to be paid during the projection, and configure its VAT treatment. Expense entries do not create an automatic supplier-credit schedule.</div>
 
     <h2 id="expenses">9.5 Expense management</h2>
     <ol>
         <li>Select standard expense items or create authorised master data first.</li>
         <li>Enter monthly amounts, VAT treatment, recurrence and applicable increase timing. For Manufacturing — Simplified, record actual production spending here; the unit cost on the stock page is for inventory valuation only.</li>
         <li>Use bulk entry/import carefully and review every mapped item before saving.</li>
-        <li>Mark the director-wages expense line as director wages. Keep known recurring costs explicit; do not hide them in contingency. Only one active expense line per assessment can carry this marker.</li>
+        <li>If applicable, mark the director-wages expense line as director wages. This marker is optional for readiness. Keep known recurring costs explicit; do not hide them in contingency. Only one active expense line per assessment can carry this marker.</li>
     </ol>
+    <p><strong>Service assessments:</strong> mark actual monthly direct service-cost lines in Expenses. The projection uses those tagged lines first. The Assumptions cost-of-sales percentage is used only when there are no tagged direct-cost lines; this is an estimate and appears as a warning. Review the classification to avoid omitting direct costs or counting the same cost twice.</p>
     <p>Wait for the success Toast after saving. Reopen or refresh the page to confirm material entries persisted.</p>
 
     <h2 id="loans">9.6 Loans and repayments</h2>
@@ -730,6 +736,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li>Distinguish principal repayments from interest: principal reduces the liability; interest affects expense and cash.</li>
         <li>Record new facilities in the correct month so proceeds and repayment timing are not shifted.</li>
     </ol>
+    <p>The Opening Balances page shows the total opening balance from active loans. Use the Loans and Repayments page to review loan profiles and their monthly repayment schedule; after saving a loan or schedule, wait for the save confirmation and check that the list reflects the change.</p>
 
     <h2 id="vat">9.7 VAT management</h2>
     <p>The VAT workspace combines taxable Sales, purchases/stock and VAT-bearing expenses to estimate output VAT, input VAT and settlement. In Manufacturing — Simplified, the standard unit cost is only an inventory valuation input; production input VAT must be recorded through VAT-bearing Expenses, not inferred from finished-goods value.</p>
@@ -750,7 +757,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <tr><td>Balance Sheet</td><td>Projected assets and liabilities, with equity split into share capital and retained earnings by month.</td></tr>
         <tr><td>VAT Report</td><td>Output VAT, input VAT and projected settlement/refund position.</td></tr>
     </table>
-    <p>Opening share capital and retained earnings are entered under <strong>Assumptions → Opening Balances</strong> using the opening statements or other supporting records. Projected retained earnings roll forward by cumulative monthly profit before tax. The forecast does not model income tax, drawings/distributions or new capital contributions, so equity is not plugged to force the Balance Sheet to balance. Review the balance check and investigate any difference between assets less liabilities and the modeled equity.</p>
+    <p>Opening share capital and retained earnings are entered under <strong>Assumptions → Opening Balances</strong> using the opening statements or other supporting records. Projected retained earnings roll forward by cumulative monthly profit before tax. Net assets are shown after liabilities, including long-term loan balances. The forecast does not model income tax, drawings/distributions or new capital contributions, so equity is not plugged to force the Balance Sheet to balance. Review the balance check and investigate any difference between assets less liabilities and the modeled equity.</p>
     <p>Use Print/PDF, Excel or Email after verifying case, period and recipient. A report is only as reliable as the live source records; regenerate after changing assessment data.</p>
 
     <h2 id="sensitivity">11. Sensitivity Analysis and GroqCloud AI</h2>

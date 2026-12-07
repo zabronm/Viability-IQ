@@ -184,14 +184,19 @@ public static class CashflowProjectionCalculator
             if (isService
                 && salesNet > 0m
                 && directProductionExpenses.Count == 0
-                && !input.CostOfSalesPercentage.HasValue
                 && warnings.All(x => x.Code != "service-cost-of-sales"))
             {
-                warnings.Add(new(
-                    "service-cost-of-sales",
-                    CashflowAlertSeverity.Warning,
-                    "Service cost of sales is missing",
-                    "No direct service-cost expense lines or cost-of-sales percentage are configured. Gross profit currently equals sales; mark direct costs in Expenses or enter a cost-of-sales percentage in Assumptions."));
+                warnings.Add(input.CostOfSalesPercentage.HasValue
+                    ? new(
+                        "service-cost-of-sales",
+                        CashflowAlertSeverity.Warning,
+                        "Estimated service cost of sales",
+                        "No expense lines are marked as direct service costs. Cost of sales is estimated from the Assumptions percentage and treated as a Month 1-to-12 cash operating outflow; tag direct costs in Expenses to use their actual monthly amounts instead.")
+                    : new(
+                        "service-cost-of-sales",
+                        CashflowAlertSeverity.Warning,
+                        "Service cost of sales is missing",
+                        "No direct service-cost expense lines or cost-of-sales percentage are configured. Gross profit currently equals sales; mark direct costs in Expenses or enter a cost-of-sales percentage in Assumptions."));
             }
             var cogs = isService
                 ? directProductionExpenses.Count > 0 ? serviceDirectCosts : serviceCogsEstimate
@@ -222,17 +227,29 @@ public static class CashflowProjectionCalculator
             var cashOperatingExpenses = input.Expenses
                 .Where(x => x.blSendToCashBook)
                 .Sum(x => ExpenseAmount(x, index, true))
-                + legacyDirectorWages;
+                + legacyDirectorWages
+                + (isService && directProductionExpenses.Count == 0
+                    ? serviceCogsEstimate
+                    : 0m);
 
             var debtorMonth = debtorMonths[index];
+            var hasConfiguredAccountsProfile = input.Accounts.Profile.IsConfigured;
             var salesReceipts = input.Assessment.blDebtorsCreditors == 1
-                && input.Accounts.Profile.IsConfigured
+                && hasConfiguredAccountsProfile
                     ? debtorMonth.Collections
                     : salesGross + (month == 1 ? openingDebtors : 0m);
             var supplierPayments = legacyManufacturing
                 ? 0m
                 : input.Assessment.blDebtorsCreditors == 1
-                ? (accountsMonth?.CreditorPayments ?? 0m)
+                ? hasConfiguredAccountsProfile
+                    ? accountsMonth?.CreditorPayments ?? 0m
+                    : (month == 1 ? openingCreditors : 0m)
+                      + (isManufacturing
+                          ? manufacturingMonth!.RawMaterialPurchasesVatInclusive
+                          : tradingStockMonth?.PurchasesVatInclusive
+                              ?? stockItems.Sum(x => x.blIncludeVAT
+                                  ? Gross(Value(x.MonthlyValues, index), x.TotalNoVAT, x.TotalWithVAT)
+                                  : Value(x.MonthlyValues, index)))
                 : isManufacturing
                     ? manufacturingMonth!.RawMaterialPurchasesVatInclusive
                     : tradingStockMonth?.PurchasesVatInclusive
@@ -370,16 +387,22 @@ public static class CashflowProjectionCalculator
                 OpeningBank = runningBank,
                 ClosingBank = closingBank,
                 OpeningDebtors = input.Assessment.blDebtorsCreditors == 1
-                    ? debtorMonth.OpeningBalance
+                    ? hasConfiguredAccountsProfile
+                        ? debtorMonth.OpeningBalance
+                        : month == 1 ? openingDebtors : 0m
                     : month == 1 ? openingDebtors : 0m,
                 ClosingDebtors = input.Assessment.blDebtorsCreditors == 1
-                    ? debtorMonth.ClosingBalance
+                    && hasConfiguredAccountsProfile
+                        ? debtorMonth.ClosingBalance
                     : 0m,
                 OpeningCreditors = input.Assessment.blDebtorsCreditors == 1
-                    ? accountsMonth?.OpeningCreditors ?? 0m
+                    ? hasConfiguredAccountsProfile
+                        ? accountsMonth?.OpeningCreditors ?? 0m
+                        : month == 1 ? openingCreditors : 0m
                     : month == 1 ? openingCreditors : 0m,
                 ClosingCreditors = input.Assessment.blDebtorsCreditors == 1
-                    ? accountsMonth?.ClosingCreditors ?? 0m
+                    && hasConfiguredAccountsProfile
+                        ? accountsMonth?.ClosingCreditors ?? 0m
                     : 0m,
                 ClosingStock = runningStock,
                 ClosingRawMaterials = manufacturingMonth?.ClosingRawMaterials ?? 0m,
@@ -415,6 +438,7 @@ public static class CashflowProjectionCalculator
         {
             AssessmentId = input.Assessment.AssessmentId,
             Months = months,
+            VatSchedule = input.VatProjection,
             Summary = summary,
             Viability = viability,
             ManufacturingMonths = manufacturingMonths,

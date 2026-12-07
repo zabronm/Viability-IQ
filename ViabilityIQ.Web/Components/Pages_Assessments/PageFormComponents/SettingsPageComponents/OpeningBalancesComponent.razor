@@ -2,12 +2,16 @@
 @using ViabilityIQ.Shared.FinancialModels
 @using ViabilityIQ.Infrastructure.Repositories
 @using ViabilityIQ.Shared.DataModels
+@using ViabilityIQ.Shared.SharedModels
 @using ViabilityIQ.Shared.UtilityServices
 @inject ISessionService? SessionService
 @inject IGenericDataRepository<AssessmentSalesCategory> CategoryRepository
 @inject IGenericDataRepository<AssessmentStock> StockRepository
 @inject IGenericDataRepository<AssessmentAsset> AssetRepository
 @inject IGenericDataRepository<AssessmentLoan> LoanRepository
+@inject IGenericDataRepository<Assessment> AssessmentRepository
+@inject IGenericDataRepository<AssessmentManufacturingMaterial> ManufacturingMaterialRepository
+@inject IGenericDataRepository<AssessmentManufacturingBalances> ManufacturingBalancesRepository
 @inject IAssetDepreciationEngine DepreciationEngine
 
 @if (loadingStateActive)
@@ -31,7 +35,7 @@ else
 
             <div class="ob-section-title"><span>Calculated from detailed records</span><small>Read-only authoritative totals</small></div>
             <div class="ob-grid ob-readonly-grid">
-                @ReadOnlyBalance("Opening stock", "Read-only total from active stock item opening balances; used as Month 1 opening stock.", OpeningStock, "bi-box-seam")
+                @ReadOnlyBalance("Opening stock", "Read-only total from active stock items, or manufacturing raw materials, work in progress and finished goods.", OpeningStock, "bi-box-seam")
                 @ReadOnlyBalance("Opening debtors", "Sum of active category debtor balances.", OpeningDebtors, "bi-person-up")
                 @ReadOnlyBalance("Opening creditors", "Sum of active category creditor balances.", OpeningCreditors, "bi-person-down")
                 @ReadOnlyBalance("Opening loan balance", "Sum of active assessment loan balances.", OpeningLoans, "bi-bank")
@@ -79,16 +83,27 @@ else
         try
         {
             var id = openingBalancesModel.AssessmentId;
+            var assessmentTask = AssessmentRepository.GetByIdAsync(id);
             var categoriesTask = CategoryRepository.GetAllAsync(x => x.AssessmentId == id && x.Active);
             var stockTask = StockRepository.GetAllAsync(x => x.AssessmentId == id && x.Active);
+            var manufacturingMaterialsTask = ManufacturingMaterialRepository.GetAllAsync(x => x.AssessmentId == id && x.Active);
+            var manufacturingBalancesTask = ManufacturingBalancesRepository.GetAllAsync(x => x.AssessmentId == id && x.Active);
             var assetsTask = AssetRepository.GetAllAsync(x => x.AssessmentId == id && x.Active);
             var loansTask = LoanRepository.GetAllAsync(x => x.AssessmentId == id && x.Active);
             var depreciationTask = DepreciationEngine.CalculateAnnualDepreciationAsync(id);
-            await Task.WhenAll(categoriesTask, stockTask, assetsTask, loansTask, depreciationTask);
+            await Task.WhenAll(assessmentTask, categoriesTask, stockTask, manufacturingMaterialsTask,
+                manufacturingBalancesTask, assetsTask, loansTask, depreciationTask);
+            var assessment = await assessmentTask
+                ?? throw new InvalidOperationException($"Assessment {id} was not found.");
             var categories = (await categoriesTask).ToArray();
             var stockItems = (await stockTask).ToArray();
+            var manufacturingMaterials = (await manufacturingMaterialsTask).ToArray();
+            var manufacturingBalances = (await manufacturingBalancesTask).ToArray();
             var assets = (await assetsTask).ToArray();
-            OpeningStock = stockItems.Sum(x => x.OpeningBalance);
+            OpeningStock = assessment.AssessmentModeId == (int)AssessmentMode.Manufacturing
+                ? manufacturingMaterials.Sum(x => x.OpeningValue)
+                    + manufacturingBalances.Sum(x => x.OpeningWorkInProgress + x.OpeningFinishedGoods)
+                : stockItems.Sum(x => x.OpeningBalance);
             OpeningDebtors = categories.Sum(x => x.OpeningDebtorsAmount);
             OpeningCreditors = categories.Sum(x => x.OpeningCreditorsAmount);
             OpeningLoans = (await loansTask).Sum(x => x.LoanBalanceAtAssessmentDate);

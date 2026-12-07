@@ -24,7 +24,7 @@ public partial class AssessmentAccs_CreditorsPage
             Projection.Months.Select(x => x.CreditorPayments).DefaultIfEmpty(0m).Max(),
             Projection.Months.Select(x => x.ClosingCreditors).DefaultIfEmpty(0m).Max());
 
-    private static string Money(decimal value) => value.ToString("N0");
+    private static string Money(decimal value) => value.ToString("N2");
     private static decimal Width(decimal value) => Math.Clamp(value, 0m, 100m);
 
     private decimal BarHeight(decimal value) =>

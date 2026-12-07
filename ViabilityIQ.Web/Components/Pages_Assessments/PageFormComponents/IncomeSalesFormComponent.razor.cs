@@ -84,11 +84,13 @@ public partial class IncomeSalesFormComponent : ComponentBase
 
     private void DistributeAnnualValueEvenly()
     {
-        var monthlyAmount = Math.Round(BulkAnnualValueTarget / 12m, 2);
-        for (var index = 0; index < MonthlyValues.Length; index++)
+        var monthlyAmount = Math.Round(BulkAnnualValueTarget / 12m, 2, MidpointRounding.AwayFromZero);
+        for (var index = 0; index < MonthlyValues.Length - 1; index++)
         {
             MonthlyValues[index] = monthlyAmount;
         }
+
+        MonthlyValues[^1] = BulkAnnualValueTarget - monthlyAmount * (MonthlyValues.Length - 1);
     }
 
     private async Task ExecuteSaveWorkflowAsync()
