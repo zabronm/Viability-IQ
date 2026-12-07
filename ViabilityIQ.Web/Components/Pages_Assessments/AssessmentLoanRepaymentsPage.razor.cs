@@ -43,7 +43,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         private string StatusMessage { get; set; } = "";
 
         private string SearchQuery { get; set; } = string.Empty;
-        private long? SelectedLoanTypeId { get; set; } = null;
+        private long SelectedLoanTypeId { get; set; } = 0;
         private bool IsLoading { get; set; } = false;
         private string ActivePanelTitle { get; set; } = "Loan Administration Module";
         private long LoadedAssessmentId { get; set; }
@@ -232,19 +232,13 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             return name.Substring(0, 18) + "..";
         }
 
-        private void OnLoanTypeFilterChanged(long? selectedValue)
-        {
-            SelectedLoanTypeId = selectedValue;
-            StateHasChanged();
-        }
-
         private IEnumerable<LoanRepaymentRowViewModel> GetFilteredLoanProfiles()
         {
             var query = LoanProfilesDataset.AsEnumerable();
 
-            if (SelectedLoanTypeId.HasValue && SelectedLoanTypeId.Value > 0)
+            if (SelectedLoanTypeId > 0)
             {
-                query = query.Where(x => x.LoanId == SelectedLoanTypeId.Value);
+                query = query.Where(x => x.LoanId == SelectedLoanTypeId);
             }
 
             if (!string.IsNullOrWhiteSpace(SearchQuery))
@@ -320,6 +314,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                         ComponentType = typeof(AssessmentLoanRepaymentFormComponent),
                         Parameters = new
                         {
+                            AssessmentId = AssessmentId,
                             AssessmentLoanId = loanRepaymentId,
                             parLoanTypeName = displayLoanName,
                         },
@@ -381,17 +376,15 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             if (result.Success)
             {
                 Logger?.LogInformation("Loan saved successfully for assessment {AssessmentId}", AssessmentId);
+                _Toast?.ShowSuccess(result.Message, sessionService?.AppTitle ?? "Success");
                 await LoadLoanRepaymentsDataAsync();
 
-                // ✅ TRIGGER CASHFLOW RECALCULATION
                 Logger?.LogInformation("Invalidating cashflow after loan save for assessment {AssessmentId}", AssessmentId);
-                await projectionStateManager!.InvalidateDataAsync("loans", AssessmentId, AssessmentId);
-
-                _Toast?.ShowSuccess(result.Message, sessionService!.AppTitle);
+                await InvalidateLoanProjectionsAsync();
             }
             else if (!result.Success && !result.Cancelled)
             {
-                _Toast?.ShowError(result.Message, sessionService!.AppTitle);
+                _Toast?.ShowError(result.Message, sessionService?.AppTitle ?? "Error");
             }
         }
 
@@ -400,17 +393,35 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             if (result.Success)
             {
                 Logger?.LogInformation("Loan repayment schedule saved for assessment {AssessmentId}", AssessmentId);
+                _Toast?.ShowSuccess(result.Message, sessionService?.AppTitle ?? "Success");
                 await LoadLoanRepaymentsDataAsync();
 
-                // ✅ TRIGGER CASHFLOW RECALCULATION
                 Logger?.LogInformation("Invalidating cashflow after repayment save for assessment {AssessmentId}", AssessmentId);
-                await projectionStateManager!.InvalidateDataAsync("loans", AssessmentId, AssessmentId);
-
-                _Toast?.ShowSuccess(result.Message, sessionService!.AppTitle);
+                await InvalidateLoanProjectionsAsync();
             }
             else if (!result.Success && !result.Cancelled)
             {
-                _Toast?.ShowError(result.Message, sessionService!.AppTitle);
+                _Toast?.ShowError(result.Message, sessionService?.AppTitle ?? "Error");
+            }
+        }
+
+        private async Task InvalidateLoanProjectionsAsync()
+        {
+            try
+            {
+                if (projectionStateManager is null)
+                {
+                    throw new InvalidOperationException("Projection state service is unavailable.");
+                }
+
+                await projectionStateManager.InvalidateDataAsync("loans", AssessmentId, AssessmentId);
+            }
+            catch (Exception ex)
+            {
+                Logger?.LogError(ex, "Loan data was saved, but projection invalidation failed for assessment {AssessmentId}", AssessmentId);
+                _Toast?.ShowError(
+                    $"The loan was saved and the grid refreshed, but dependent projections could not be refreshed: {ex.Message}",
+                    sessionService?.AppTitle ?? "Loans");
             }
         }
 

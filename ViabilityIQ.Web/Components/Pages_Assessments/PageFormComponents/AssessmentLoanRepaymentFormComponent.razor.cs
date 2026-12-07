@@ -28,6 +28,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         #region Parameters
 
         [Parameter] public long AssessmentLoanId { get; set; }
+        [Parameter] public long AssessmentId { get; set; }
         [Parameter] public string parLoanTypeName { get; set; } = string.Empty;
         [Parameter] public string BankName { get; set; } = string.Empty;
 
@@ -35,7 +36,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
 
         #region Private Fields
 
-        private long AssessmentId { get; set; } = new();
+        private long ResolvedAssessmentId { get; set; }
         private decimal BulkExtraAmount { get; set; } = 0m;
         private bool IsSubmitting { get; set; } = false;
 
@@ -55,7 +56,14 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         {
             try
             {
-                AssessmentId = sessionService!.AssessmentId!.Value;
+                ResolvedAssessmentId = AssessmentId > 0
+                    ? AssessmentId
+                    : sessionService?.AssessmentId ?? 0;
+
+                if (ResolvedAssessmentId <= 0)
+                {
+                    throw new InvalidOperationException("A valid assessment is required to manage loan repayments.");
+                }
 
                 Logger?.LogDebug(
                     "AssessmentLoanRepaymentFormComponent initialized for LoanId {AssessmentLoanId}", AssessmentLoanId);
@@ -95,7 +103,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     // Fetch existing repayment entries
                     var existingRecords = await ViqCrudService.GetListAsync<AssessmentLoanRepaymentDto>(
                                                     "vw_assessment_loan_repayment_list", 
-                                                    new { AssessmentId = AssessmentId, Active = true }, "AssessmentLoanId"
+                                                    new { AssessmentId = ResolvedAssessmentId, Active = true }, "AssessmentLoanId"
                     );
 
                     if (existingRecords != null && existingRecords.Any())
@@ -225,7 +233,14 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     return;
                 }
 
-                long assessmentId = AssessmentId > 0 ? AssessmentId : (sessionService?.AssessmentId ?? 0);
+                long assessmentId = ResolvedAssessmentId > 0
+                    ? ResolvedAssessmentId
+                    : (sessionService?.AssessmentId ?? 0);
+
+                if (assessmentId <= 0)
+                {
+                    throw new InvalidOperationException("A valid assessment is required to save loan repayments.");
+                }
 
                 Logger?.LogInformation(
                     "Saving loan repayment for LoanId {AssessmentLoanId}, AssessmentId {AssessmentId}",
@@ -256,7 +271,11 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     }
                     repaymentEntity.MonthlyValues = values;
 
-                    await DataRepository.SaveAsync(repaymentEntity);
+                    bool saved = await DataRepository.SaveAsync(repaymentEntity);
+                    if (!saved)
+                    {
+                        throw new InvalidOperationException("The extra/balloon repayment could not be saved.");
+                    }
 
                     Logger?.LogDebug(
                         "Saved repayment for MetricTypeId {MetricTypeId}, RepaymentId {RepaymentId}",

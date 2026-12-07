@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Infrastructure.Repositories;
+using ViabilityIQ.Shared.FinancialModels;
 using ViabilityIQ.Shared.SharedModels;
 using ViabilityIQ.Web.Components.CommonComponents;
 using ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents;
@@ -25,6 +26,9 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         private MasterDataService? ViqCrudService { get; set; }
 
         [Inject]
+        private ICashflowProjectionService? cashflowProjectionService { get; set; }
+
+        [Inject]
         private ISessionService? sessionService { get; set; }
 
         [Inject]
@@ -43,7 +47,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         // PARAMETERS
         // ====================================================
         [Parameter]
-        public long AssessmentId { get; set; } = 1;
+        public long AssessmentId { get; set; }
 
         [Parameter]
         public EventCallback<SaveResult> OnSaveComplete { get; set; }
@@ -51,25 +55,17 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         // ====================================================
         // PRIVATE FIELDS - DATA
         // ====================================================
-        // Sample Data Arrays for 12 Months
-        private decimal[] Sales = { 150000, 165000, 180000, 170000, 190000, 200000, 210000, 195000, 215000, 220000, 230000, 250000 };
-        private decimal[] Purchases = { 80000, 85000, 95000, 90000, 100000, 105000, 110000, 100000, 110000, 115000, 120000, 130000 };
-        private decimal[] Expenses = { 30000, 30000, 35000, 32000, 35000, 38000, 40000, 37000, 39000, 41000, 42000, 45000 };
+        private IReadOnlyList<MonthlyVatProjection> VatSchedule { get; set; } =
+            Array.Empty<MonthlyVatProjection>();
+        private long LoadedAssessmentId { get; set; }
+        private string? LoadError { get; set; }
+        private bool IsLegacyCompletedProjection { get; set; }
 
-        private decimal[] CalcOutput => NormalizeProjection(Sales).Select(s => s * 0.15m).ToArray();
-        private decimal[] CalcInput => NormalizeProjection(Purchases).Select(p => p * 0.15m).ToArray();
-        private decimal[] CalcNet => CalcOutput.Zip(CalcInput, (o, i) => o - i).ToArray();
-
-        // Adjusted arrays (with sample overrides for demo)
-        private decimal[] AdjOutput => CalcOutput.Select((val, idx) => idx == 1 ? val + 500m : val).ToArray();
-        private decimal[] AdjInput => CalcInput.Select((val, idx) => idx == 2 ? val - 250m : val).ToArray();
-        private decimal[] AdjNet => AdjOutput.Zip(AdjInput, (o, i) => o - i).ToArray();
-
-        private decimal TotalVatAbleSales => GetTotal(Sales);
-        private decimal TotalVatAblePurchases => GetTotal(Purchases);
-        private decimal TotalOutputVat => GetTotal(CalcOutput);
-        private decimal TotalInputVat => GetTotal(CalcInput);
-        private decimal TotalNetVatPayable => GetTotal(CalcNet);
+        private decimal TotalVatAbleSales => VatSchedule.Sum(x => x.TaxableSales);
+        private decimal TotalVatAblePurchases => VatSchedule.Sum(x => x.TaxablePurchases);
+        private decimal TotalOutputVat => VatSchedule.Sum(x => x.OutputVat + x.AdjustmentOutputVat);
+        private decimal TotalInputVat => VatSchedule.Sum(x => x.InputVat);
+        private decimal TotalNetVatPayable => VatSchedule.Sum(x => x.VatPayable);
         private decimal VatRecoveryRate => TotalOutputVat == 0m
             ? 0m
             : TotalInputVat / TotalOutputVat * 100m;
@@ -86,35 +82,26 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         // ====================================================
         // LIFECYCLE
         // ====================================================
-        protected override async Task OnInitializedAsync()
+        protected override Task OnInitializedAsync()
         {
-            try
+            if (projectionStateManager != null)
             {
-                EnsureProjectionArrays();
-                AssessmentId = sessionService?.AssessmentId ?? 0;
-
-                Logger?.LogInformation(
-                    "AssessmentVATPage initialized for assessment {AssessmentId}",
-                    AssessmentId);
-
-                // Load VAT data if needed
-                // await LoadAndMapVATData();
-                // await CreateSummaries();
-
-                IsLoading = false;
-
-                // Subscribe to projection changes
-                if (projectionStateManager != null)
-                {
-                    projectionStateManager.ProjectionChanged += OnProjectionChanged;
-                    Logger?.LogDebug("AssessmentVATPage subscribed to ProjectionChanged events");
-                }
+                projectionStateManager.ProjectionChanged += OnProjectionChanged;
+                Logger?.LogDebug("AssessmentVATPage subscribed to ProjectionChanged events");
             }
-            catch (Exception ex)
+
+            return Task.CompletedTask;
+        }
+
+        protected override async Task OnParametersSetAsync()
+        {
+            if (LoadedAssessmentId == AssessmentId)
             {
-                Logger?.LogError(ex, "Error initializing AssessmentVATPage");
-                IsLoading = false;
+                return;
             }
+
+            LoadedAssessmentId = AssessmentId;
+            await LoadVatScheduleAsync();
         }
 
         // ====================================================
@@ -164,12 +151,6 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     return;
                 }
 
-                if (sessionService?.AssessmentId is not long activeAssessmentId)
-                {
-                    _Toast?.ShowError("Assessment context is not available.", "Error");
-                    return;
-                }
-
                 // ✅ Show VAT Adjustment component using ZabOffCanvasService
                 await zabCanvasService.ShowAsync(new CanvasRequest
                 {
@@ -178,7 +159,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     ComponentType = typeof(VatAdjustmentComponent),
                     Parameters = new Dictionary<string, object>
                     {                        
-                        { "AssessmentId", activeAssessmentId }
+                        { "AssessmentId", AssessmentId }
                     },                    
                     ResultCallback = async (result) => await ProcessVATAdjustmentResult(result)
                 });
@@ -204,8 +185,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     _Toast?.ShowSuccess(result.Message ?? "VAT adjustments saved successfully", "Success");
                     Logger?.LogInformation("VAT adjustments saved for assessment {AssessmentId}", AssessmentId);
 
-                    // Refresh table or recompute values after adjustments
-                    StateHasChanged();
+                    await LoadVatScheduleAsync();
                 }
                 else
                 {
@@ -242,29 +222,9 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         
         /// Save all changes to database
         
-        private async Task SaveChanges()
+        private async Task RefreshScheduleAsync()
         {
-            try
-            {
-                _Toast?.ShowInfo("Saving VAT changes...", "Save");
-                Logger?.LogInformation("Saving VAT changes for assessment {AssessmentId}", AssessmentId);
-
-                // Implement actual save logic here
-                // await VATService.SaveAsync(AssessmentId, vatData);
-
-                await projectionStateManager!.InvalidateDataAsync(
-                                                                   "VAT",
-                                                                   AssessmentId,
-                                                                   AssessmentId);
-
-                _Toast?.ShowSuccess("VAT data saved successfully", "Success");
-                await Task.CompletedTask;
-            }
-            catch (Exception ex)
-            {
-                Logger?.LogError(ex, "Error saving VAT changes");
-                _Toast?.ShowError($"Error saving changes: {ex.Message}", "Error");
-            }
+            await LoadVatScheduleAsync();
         }
 
         
@@ -274,18 +234,15 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         {
             try
             {
-                if (e != null && e.AssessmentId == AssessmentId && e.DataType == "VAT")
+                if (e != null && e.AssessmentId == AssessmentId)
                 {
                     Logger?.LogInformation(
                         "VAT data changed externally, refreshing for assessment {AssessmentId}",
                         AssessmentId);
 
-                    // Refresh VAT data
                     InvokeAsync(async () =>
                     {
-                        // await LoadAndMapVATData();
-                        EnsureProjectionArrays();
-                        StateHasChanged();
+                        await LoadVatScheduleAsync();
                     });
                 }
             }
@@ -300,73 +257,52 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
         // ====================================================
 
         
-        /// Load and map VAT data from database (placeholder)
+        /// Load the assessment-scoped VAT projection.
         
-        private async Task LoadAndMapVATData()
+        private async Task LoadVatScheduleAsync()
         {
+            IsLoading = true;
+            LoadError = null;
+            await InvokeAsync(StateHasChanged);
+
             try
             {
-                // TODO: Implement actual VAT data loading
-                // var vatData = await VATService.GetAsync(AssessmentId);
-                // Map to local arrays or objects
+                if (AssessmentId <= 0)
+                {
+                    throw new InvalidOperationException("A valid assessment is required to load VAT projections.");
+                }
 
-                await Task.CompletedTask;
+                if (cashflowProjectionService is null)
+                {
+                    throw new InvalidOperationException("The cashflow projection service is unavailable.");
+                }
+
+                Logger?.LogInformation(
+                    "Loading VAT schedule for assessment {AssessmentId}",
+                    AssessmentId);
+                var projection = await cashflowProjectionService.CalculateAsync(AssessmentId);
+                VatSchedule = projection.VatSchedule;
+                IsLegacyCompletedProjection = projection.IsLegacyCompletedProjection;
             }
             catch (Exception ex)
             {
-                Logger?.LogError(ex, "Error loading VAT data");
+                Logger?.LogError(ex, "Error loading VAT schedule for assessment {AssessmentId}", AssessmentId);
+                VatSchedule = Array.Empty<MonthlyVatProjection>();
+                IsLegacyCompletedProjection = false;
+                LoadError = "VAT projections could not be loaded. Please retry or contact support if the problem continues.";
+            }
+            finally
+            {
+                IsLoading = false;
+                await InvokeAsync(StateHasChanged);
             }
         }
 
-        
-        /// Create VAT summaries (placeholder)
-        
-        private async Task CreateSummaries()
+        private decimal GetMonthlyValue(Func<MonthlyVatProjection, decimal> selector, int monthIndex)
         {
-            try
-            {
-                // TODO: Implement summary calculations
-                await Task.CompletedTask;
-            }
-            catch (Exception ex)
-            {
-                Logger?.LogError(ex, "Error creating VAT summaries");
-            }
-        }
-
-        private void EnsureProjectionArrays()
-        {
-            Sales = NormalizeProjection(Sales);
-            Purchases = NormalizeProjection(Purchases);
-            Expenses = NormalizeProjection(Expenses);
-        }
-
-        private static decimal[] NormalizeProjection(decimal[]? values)
-        {
-            if (values?.Length == 12)
-            {
-                return values;
-            }
-
-            var normalized = new decimal[12];
-            if (values is not null)
-            {
-                Array.Copy(values, normalized, Math.Min(values.Length, normalized.Length));
-            }
-
-            return normalized;
-        }
-
-        private static decimal GetMonthlyValue(decimal[]? values, int monthIndex)
-        {
-            return values is not null && monthIndex >= 0 && monthIndex < values.Length
-                ? values[monthIndex]
+            return monthIndex >= 0 && monthIndex < VatSchedule.Count
+                ? selector(VatSchedule[monthIndex])
                 : 0m;
-        }
-
-        private static decimal GetTotal(decimal[]? values)
-        {
-            return values?.Sum() ?? 0m;
         }
 
         // ====================================================

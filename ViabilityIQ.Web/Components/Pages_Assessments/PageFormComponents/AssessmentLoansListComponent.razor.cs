@@ -3,6 +3,7 @@ using ViabilityIQ.Application.Dtos;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Infrastructure.Repositories;
 using ViabilityIQ.Shared.DataModels;
+using ViabilityIQ.Web.Services;
 
 
 namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
@@ -13,19 +14,15 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         [Inject] ISessionService? sessionService { get; set; }
         [Inject] IGenericDataRepository<AssessmentLoanDto>? AssessmentLoanRepository { get; set; }
         [Inject] MasterDataService? MasterData { get; set; }
+        [Inject] private ToastService Toast { get; set; } = default!;
         [Parameter] public long AssessmentId { get; set; }
         [Parameter] public EventCallback<long> OnEditRequested { get; set; }
 
         private IEnumerable<AssessmentLoanDto> Loans { get; set; } = Enumerable.Empty<AssessmentLoanDto>();
         private bool IsComponentLoading { get; set; } = true;
-        private string DebugLogMessage { get; set; } = "Initializing lifecycle...";
 
         protected override async Task OnParametersSetAsync()
         {
-            if (sessionService?.AssessmentId is not long assessmentId)
-                return;
-
-            AssessmentId = assessmentId;
             await LoadAssessmentLoanAsync();
         }
 
@@ -40,35 +37,30 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
             try
             {
                 IsComponentLoading = true;
-                DebugLogMessage = "Fetching repository collections...";
                 StateHasChanged();
 
-                // FORCE the database operation onto an isolated background thread pool worker to prevent deadlocks
-                var rawRecords = await Task.Run(async () =>
+                if (AssessmentId <= 0)
                 {
-                    return await MasterData!.GetAssessmentLoansByIdAsync(AssessmentId);
-                    //return await AssessmentLoanRepository!.GetAllAsync();
-                });
+                    throw new InvalidOperationException("A valid assessment is required to load loans.");
+                }
 
+                var rawRecords = await MasterData!.GetAssessmentLoansByIdAsync(AssessmentId);
                 if (rawRecords != null)
                 {
-                    // Removed "&& x.Active" filter layer so both Active and Inactive entries load into the layout matrix safely
                     Loans = rawRecords
                         .Where(x => x.AssessmentId == AssessmentId)
                         .ToList();
-
-                    DebugLogMessage = $"Data tracking complete. Records count: {Loans.Count()}";
                 }
                 else
                 {
-                    DebugLogMessage = "Repository data returned null payload streams.";
                     Loans = Enumerable.Empty<AssessmentLoanDto>();
                 }
             }
             catch (Exception ex)
             {
-                DebugLogMessage = $"Exception caught in thread loop: {ex.Message}";
-                Loans = Enumerable.Empty<AssessmentLoanDto>();
+                Toast.ShowError(
+                    $"Could not refresh assessment loans: {ex.Message}",
+                    sessionService?.AppTitle ?? "Loans");
             }
             finally
             {
