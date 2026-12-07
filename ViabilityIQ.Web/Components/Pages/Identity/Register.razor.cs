@@ -126,9 +126,10 @@ public partial class Register : ComponentBase
                 return;
             }
 
-            ToastService.ShowSuccess(
-                "Registration successful. Redirecting to login...",
-                "Workspace Created");
+            ToastService.ShowInfo(
+                result.Messages.FirstOrDefault()
+                    ?? "Confirm your email address before signing in.",
+                "Check Your Email");
 
             try
             {

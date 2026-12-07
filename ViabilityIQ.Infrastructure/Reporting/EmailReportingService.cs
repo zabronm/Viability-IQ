@@ -29,8 +29,18 @@ public sealed class EmailReportingService : IEmailReportingService
         {
             var recipient = new MailAddress(payload.RecipientAddress);
             var host = Required("EmailSettings:SmtpServer");
-            var senderAddress = Required("EmailSettings:SenderAddress");
-            var senderPassword = Required("EmailSettings:SenderPassword");
+            var senderAddress = Required(payload.SenderProfile switch
+            {
+                EmailSenderProfile.Admin => "EmailSettings:AdminSenderAddress",
+                EmailSenderProfile.Support => "EmailSettings:SupportSenderAddress",
+                _ => "EmailSettings:GeneralSenderAddress"
+            });
+            var smtpUsername = RequiredWithLegacyFallback(
+                "EmailSettings:SmtpUsername",
+                "EmailSettings:SenderAddress");
+            var smtpPassword = RequiredWithLegacyFallback(
+                "EmailSettings:SmtpPassword",
+                "EmailSettings:SenderPassword");
             if (!int.TryParse(Required("EmailSettings:Port"), out var port) || port is < 1 or > 65535)
                 throw new EmailConfigurationException("EmailSettings:Port is invalid.");
             if (!bool.TryParse(Required("EmailSettings:EnableSsl"), out var enableSsl))
@@ -71,7 +81,7 @@ public sealed class EmailReportingService : IEmailReportingService
 
             using var client = new SmtpClient(host, port)
             {
-                Credentials = new NetworkCredential(senderAddress, senderPassword),
+                Credentials = new NetworkCredential(smtpUsername, smtpPassword),
                 EnableSsl = enableSsl
             };
             await client.SendMailAsync(message).WaitAsync(cancellationToken);
@@ -106,6 +116,16 @@ public sealed class EmailReportingService : IEmailReportingService
     private string Required(string key)
     {
         var value = _configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+            throw new EmailConfigurationException($"{key} is required.");
+        return value;
+    }
+
+    private string RequiredWithLegacyFallback(string key, string legacyKey)
+    {
+        var value = _configuration[key];
+        if (string.IsNullOrWhiteSpace(value))
+            value = _configuration[legacyKey];
         if (string.IsNullOrWhiteSpace(value))
             throw new EmailConfigurationException($"{key} is required.");
         return value;

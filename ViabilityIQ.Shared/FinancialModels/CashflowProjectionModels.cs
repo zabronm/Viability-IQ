@@ -5,6 +5,9 @@ public sealed class CashflowProjectionResult
     public long AssessmentId { get; init; }
     public IReadOnlyList<CashflowProjectionMonth> Months { get; init; } = [];
     public IReadOnlyList<ManufacturingProjectionMonth> ManufacturingMonths { get; init; } = [];
+    public IReadOnlyList<MonthlyVatProjection> VatSchedule { get; init; } = [];
+    public bool IsFrozenSnapshot { get; set; }
+    public bool IsLegacyCompletedProjection { get; set; }
     public CashflowProjectionSummary Summary { get; init; } = new();
     public CashflowViabilityMetrics Viability { get; init; } = new();
     public IReadOnlyList<CashflowProjectionAlert> Alerts { get; init; } = [];

@@ -1,0 +1,784 @@
+--- a/ViabilityIQ.Database/Dtos/AssetCategoryDto.cs
++++ b/ViabilityIQ.Database/Dtos/AssetCategoryDto.cs
+@@ -9,7 +9,7 @@
+     public class AssetCategoryDto
+     {
+         public long AssetCategoryId { get; set; }
+-        public string CategoryName { get; set; }
++        public string CategoryName { get; set; } = string.Empty;
+         public bool IsCurrentAsset { get; set; }
+         public string? BalanceSheetSection { get; set; }
+ 
+--- a/ViabilityIQ.Database/Dtos/AssetTypeDto.cs
++++ b/ViabilityIQ.Database/Dtos/AssetTypeDto.cs
+@@ -10,7 +10,7 @@
+     {
+         public long AssetTypeId { get; set; }
+         public long AssetCategoryId { get; set; }
+-        public string TypeName { get; set; }
++        public string TypeName { get; set; } = string.Empty;
+         public string? AssetCategoryName { get; set; }  // For display
+         public decimal DefaultDepreciationRate { get; set; }
+         public int? DefaultUsefulLifeYears { get; set; }
+--- a/ViabilityIQ.Database/Dtos/DebtorsCollectionTableDto.cs
++++ b/ViabilityIQ.Database/Dtos/DebtorsCollectionTableDto.cs
+@@ -10,7 +10,7 @@
+     {
+         public long AssessmentId { get; set; }        
+         public List<DebtorSalesRowDto> SalesRows { get; set; } = new();     // All sales rows (one per AssessmentSales record)        
+-        public DebtorsConfigurationDto Configuration { get; set; }      // Configuration
++        public DebtorsConfigurationDto Configuration { get; set; } = new();      // Configuration
+ 
+         // Summary metrics
+         public decimal TotalInvoiced { get; set; }
+--- a/ViabilityIQ.Database/FinancialCalculations/AssetDepreciationEngine.cs
++++ b/ViabilityIQ.Database/FinancialCalculations/AssetDepreciationEngine.cs
+@@ -91,7 +91,7 @@
+             if (asset.OpeningBalanceValue <= 0)
+                 return 0m;
+ 
+-            if (asset.DepreciationRate == null || asset.DepreciationRate <= 0)
++            if (asset.DepreciationRate <= 0)
+                 return 0m;
+ 
+             // Calculate based on depreciation method
+--- a/ViabilityIQ.Database/FinancialCalculations/AssetEngine.cs
++++ b/ViabilityIQ.Database/FinancialCalculations/AssetEngine.cs
+@@ -235,7 +235,7 @@
+                     var projection = new AssetProjectionDto
+                     {
+                         AssessmentAssetId = asset.AssessmentAssetId,
+-                        AssetName = asset.AssetName,
++                        AssetName = asset.AssetName ?? string.Empty,
+                         AssetTypeId = asset.AssetTypeId,
+                         OpeningBalanceValue = asset.OpeningBalanceValue,
+                         DepreciationRate = asset.DepreciationRate,
+@@ -311,7 +311,7 @@
+             catch (Exception ex)
+             {
+                 _logger.LogError(ex, "Error loading movements for asset {AssetId}", assessmentAssetId);
+-                return null;
++                throw;
+             }
+         }
+ 
+--- a/ViabilityIQ.Database/FinancialCalculations/FinancialCalculationsEngine.cs
++++ b/ViabilityIQ.Database/FinancialCalculations/FinancialCalculationsEngine.cs
+@@ -282,9 +282,9 @@
+                     details.Add(new AssetDepreciationMonthlyDto
+                     {
+                         AssessmentAssetId = asset.AssessmentAssetId,
+-                        AssetName = asset.AssetName,
++                        AssetName = asset.AssetName ?? string.Empty,
+                         Month = month,
+-                        DepreciationMethod = asset.DepreciationMethod,
++                        DepreciationMethod = asset.DepreciationMethod ?? string.Empty,
+                         DepreciationRate = asset.DepreciationRate,
+                         MonthlyDepreciation = depreciation,
+                         GrossValue = grossValue,
+@@ -566,7 +566,7 @@
+         private decimal CalculateAssetDepreciationForMonth(AssessmentAsset asset, int month)
+         {
+             // Asset must be depreciable and have positive value
+-            if (!asset.IsDepreciable || asset.OpeningBalanceValue <= 0 || asset.DepreciationRate == null)
++            if (!asset.IsDepreciable || asset.OpeningBalanceValue <= 0)
+                 return 0;
+ 
+             // Asset must be active in this month
+@@ -592,7 +592,7 @@
+         /// </summary>
+         private decimal CalculateStraightLineDepreciation(AssessmentAsset asset)
+         {
+-            if (asset.OpeningBalanceValue <= 0 || asset.DepreciationRate == null)
++            if (asset.OpeningBalanceValue <= 0)
+                 return 0;
+ 
+             return (asset.OpeningBalanceValue * (asset.DepreciationRate / 100m)) / 12m;
+--- a/ViabilityIQ.Database/Interfaces/IAssetRepository_FULL_TO_IMPLEMENT_WITH_REPORTING.cs
++++ b/ViabilityIQ.Database/Interfaces/IAssetRepository_FULL_TO_IMPLEMENT_WITH_REPORTING.cs
+@@ -289,7 +289,7 @@
+     public class AssetLineItem
+     {
+         public long AssetId { get; set; }
+-        public string AssetName { get; set; }
++        public string AssetName { get; set; } = string.Empty;
+         public string AssetType { get; set; }
+         public decimal OpeningGrossValue { get; set; }
+         public decimal OpeningAccumulatedDepreciation { get; set; }
+--- a/ViabilityIQ.Database/Interfaces/IProjectionStateManager.cs
++++ b/ViabilityIQ.Database/Interfaces/IProjectionStateManager.cs
+@@ -35,7 +35,7 @@
+         public string? DataType { get; set; }
+         public long EntityId { get; set; }          // ✅ Changed from int to long
+         public long AssessmentId { get; set; }      // ✅ Changed from int to long
+-        public HashSet<string> AffectedProjections { get; set; }
++        public HashSet<string> AffectedProjections { get; set; } = new();
+         public DateTime ChangedAt { get; set; }
+     }
+ 
+--- a/ViabilityIQ.Database/ServicesMisc/AuthenticationService.cs
++++ b/ViabilityIQ.Database/ServicesMisc/AuthenticationService.cs
+@@ -618,7 +618,7 @@
+         /// Gets a user by email using Dapper (avoids DbContext concurrency)
+         /// ✅ USE THIS METHOD INSTEAD OF GetUserByEmailAsync when you have DbContext conflicts
+        
+-        public async Task<ApplicationUser> GetUserByEmailDapperAsync(string email)
++        public async Task<ApplicationUser?> GetUserByEmailDapperAsync(string email)
+         {
+             try
+             {
+--- a/ViabilityIQ.Database/ServicesMisc/UserService.cs
++++ b/ViabilityIQ.Database/ServicesMisc/UserService.cs
+@@ -22,12 +22,12 @@
+             _roleManager = roleManager;
+         }
+ 
+-        public async Task<ApplicationUser> GetUserByIdAsync(long userId)
++        public async Task<ApplicationUser?> GetUserByIdAsync(long userId)
+         {
+             return await _userManager.FindByIdAsync(userId.ToString());
+         }
+ 
+-        public async Task<ApplicationUser> GetUserByEmailAsync(string email)
++        public async Task<ApplicationUser?> GetUserByEmailAsync(string email)
+         {
+             return await _userManager.FindByEmailAsync(email);
+         }
+--- a/ViabilityIQ.Infrastructure/Repositories/AssessmentDataValidationService.cs
++++ b/ViabilityIQ.Infrastructure/Repositories/AssessmentDataValidationService.cs
+@@ -59,20 +59,10 @@
+             // This method USES the dictionary defined above
+             string tableName = MapDataTypeToTableName(dataType);  // ← Calls the method below
+ 
+-            try
+-            {
+-                int count = await _masterDataService.CountAsync(
++            return await _masterDataService.CountAsync(
+                 tableName: tableName,  // ← Uses the result
+                 keyField: "AssessmentId",
+-                keyValue: assessmentId
+-            );
+-
+-                return count;
+-            }
+-            catch (Exception )
+-            {
+-                throw;
+-            }
++                keyValue: assessmentId);
+         }
+ 
+ 
+--- a/ViabilityIQ.Infrastructure/Repositories/HomePageRepositories/AssessmentRepository.cs
++++ b/ViabilityIQ.Infrastructure/Repositories/HomePageRepositories/AssessmentRepository.cs
+@@ -191,7 +191,7 @@
+             catch (Exception ex)
+             {
+                 _logger.LogError(ex, "Error fetching assessment");
+-                return null;
++                throw;
+             }
+         }
+     }
+--- a/ViabilityIQ.Infrastructure/Repositories/MasterDataService.cs
++++ b/ViabilityIQ.Infrastructure/Repositories/MasterDataService.cs
+@@ -9,6 +9,7 @@
+ using System.Text;
+ using System.Text.RegularExpressions;
+ using System.Threading.Tasks;
++using Microsoft.Extensions.Logging;
+ using ViabilityIQ.Application.Dtos;
+ using ViabilityIQ.Application.Interfaces;
+ using ViabilityIQ.Infrastructure.DbFactory;
+@@ -26,6 +27,7 @@
+         private readonly ISessionService _sessionService;
+         private readonly IActivityLogWriter _activityLogWriter;
+         private readonly ITenantAuthorizationService _tenantAuthorizationService;
++        private readonly ILogger<MasterDataService> _logger;
+ 
+ 
+         //private readonly ILogger<MasterDataService> _logger;
+@@ -41,12 +43,14 @@
+                                IDbConnectionFactory connectionFactory,
+                                ISessionService sessionService,
+                                IActivityLogWriter activityLogWriter,
+-                               ITenantAuthorizationService tenantAuthorizationService)
++                               ITenantAuthorizationService tenantAuthorizationService,
++                               ILogger<MasterDataService> logger)
+         {
+             _dbConnectionFactory = connectionFactory;
+             _sessionService = sessionService;
+             _activityLogWriter = activityLogWriter;
+             _tenantAuthorizationService = tenantAuthorizationService;
++            _logger = logger;
+         }
+ 
+ 
+@@ -86,8 +90,8 @@
+             }
+             catch (Exception ex)
+             {
+-                // Log the exception (ex) as needed
+-                return null;
++                _logger.LogError(ex, "Failed to retrieve bank records.");
++                throw;
+             }
+ 
+         }
+@@ -214,8 +218,8 @@
+             }
+             catch (Exception ex)
+             {
+-                // Log the exception (ex) as needed
+-                return null;
++                _logger.LogError(ex, "Failed to retrieve loan type records.");
++                throw;
+             }
+         }
+ 
+@@ -352,10 +356,8 @@
+         {
+             await _tenantAuthorizationService.EnsureCanAccessAssessmentAsync(
+                 assessmentId, TenantRecordAccess.Read);
+-            try
+-            {
+-                using var connection = _dbConnectionFactory.CreateConnection();
+-                const string sql = @"SELECT  AssessmentLoanId, 
++            using var connection = _dbConnectionFactory.CreateConnection();
++            const string sql = @"SELECT  AssessmentLoanId, 
+                      AssessmentId, 
+                      LoanDate, 
+                      LoanTypeName, 
+@@ -370,17 +372,8 @@
+                      FROM vw_assessment_loans_list
+                      WHERE AssessmentId = @AssessmentId";
+ 
+-                return await connection.QueryAsync<AssessmentLoanDto>(
+-                    sql, new
+-                    {
+-                        AssessmentId = assessmentId
+-                    });
+-
+-            }
+-            catch (Exception ex)
+-            {
+-                throw;
+-            }
++            return await connection.QueryAsync<AssessmentLoanDto>(
++                sql, new { AssessmentId = assessmentId });
+         }
+         #endregion 
+ 
+@@ -449,15 +442,8 @@
+             string sql = $@"SELECT * FROM {SafeIdentifier(tableName)} WHERE {whereClause};";
+ 
+ 
+-            try
+-            {
+-                using var connection = _dbConnectionFactory.CreateConnection();
+-                return await connection.QuerySingleOrDefaultAsync<T>(sql, conditions);
+-            }
+-            catch (Exception ex)
+-            {
+-                throw;
+-            }
++            using var connection = _dbConnectionFactory.CreateConnection();
++            return await connection.QuerySingleOrDefaultAsync<T>(sql, conditions);
+ 
+         }
+ 
+@@ -531,7 +517,7 @@
+ 
+         // GENERIC RUN SQL METHODS 
+         // Example usage: var count = await repo.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Farmers");
+-        public async Task<T> ExecuteScalarAsync<T>(string sql, object parameters = null)
++        public async Task<T?> ExecuteScalarAsync<T>(string sql, object? parameters = null)
+         {
+             await AuthorizeAssessmentParametersAsync(
+                 sql, parameters, TenantRecordAccess.Read);
+@@ -549,7 +535,7 @@
+ 
+         // Generic method to execute commands (INSERT/UPDATE/DELETE)
+         // Example usage: await repo.ExecuteCommandAsync("UPDATE Farmers SET Name = @Name WHERE Id = @Id", new { Name = "John", Id = 1 });
+-        public async Task<int> ExecuteCommandAsync(string sql, object parameters = null)
++        public async Task<int> ExecuteCommandAsync(string sql, object? parameters = null)
+         {
+             await AuthorizeAssessmentParametersAsync(
+                 sql, parameters, TenantRecordAccess.Write);
+--- a/ViabilityIQ.Shared/SharedModels/AssessmentReview.cs
++++ b/ViabilityIQ.Shared/SharedModels/AssessmentReview.cs
+@@ -139,7 +139,7 @@
+         public DateTime ModifiedDate { get; set; } = DateTime.UtcNow;
+         public long ModifiedBy { get; set; }
+         public bool Active { get; set; } = true;
+-        public string Remarks { get; set; } = string.Empty;
++        public string? Remarks { get; set; }
+ 
+         // ====================================================
+         // INTERFACE IMPLEMENTATION (IEntity)
+--- a/ViabilityIQ.Shared/SharedModels/AssessmentReviewIssue.cs
++++ b/ViabilityIQ.Shared/SharedModels/AssessmentReviewIssue.cs
+@@ -83,7 +83,7 @@
+         public long ModifiedBy { get; set; }
+ 
+         public bool Active { get; set; }
+-        public string Remarks { get; set; } = string.Empty;
++        public string? Remarks { get; set; }
+ 
+         // ====================================================
+         // INTERFACE IMPLEMENTATION (IEntity)
+--- a/ViabilityIQ.Shared/SharedModels/BusinessHealthAlert.cs
++++ b/ViabilityIQ.Shared/SharedModels/BusinessHealthAlert.cs
+@@ -9,7 +9,7 @@
+     public class BusinessHealthAlert
+     {        
+           
+-        public string AlertId { get; set; }     /// Unique identifier for this alert
++        public string AlertId { get; set; } = string.Empty;     /// Unique identifier for this alert
+         public long AssessmentId { get; set; }   /// Assessment this alert belongs to    
+         public AlertSeverityLevel Severity { get; set; } /// Severity level of the alert
+         public AlertCategory Category { get; set; } /// Category/type of alert   
+--- a/ViabilityIQ.Web/Components/_Imports.razor
++++ b/ViabilityIQ.Web/Components/_Imports.razor
+@@ -3,6 +3,7 @@
+ @using Microsoft.AspNetCore.Components.Forms
+ @using Microsoft.AspNetCore.Components.Routing
+ @using Microsoft.AspNetCore.Components.Web
++@using Microsoft.AspNetCore.Components.Authorization
+ @using static Microsoft.AspNetCore.Components.Web.RenderMode
+ @using Microsoft.AspNetCore.Components.Web.Virtualization
+ @using Microsoft.JSInterop
+@@ -13,6 +14,7 @@
+ @inherits Microsoft.AspNetCore.Components.ComponentBase
+ @using ViabilityIQ.Web.Components.Pages_Assessments
+ @using ViabilityIQ.Web.Components.Pages_Assessments.CommonComponents
++@using ViabilityIQ.Web.Components.Pages_Assessments.ProjectionComponents
+ @using ViabilityIQ.Web.Components.Layout
+ @using ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
+ @using ViabilityIQ.Web.Components.CommonComponents
+--- a/ViabilityIQ.Web/Components/Layout/MainLayout.razor.cs
++++ b/ViabilityIQ.Web/Components/Layout/MainLayout.razor.cs
+@@ -27,7 +27,7 @@
+         private bool isSidebarCollapsed = false;
+         private void ToggleSidebar() => isSidebarCollapsed = !isSidebarCollapsed;
+ 
+-        private ZabOffCanvas? OffCanvasControlRef;
++
+         private string currentTitle = string.Empty;
+         private int currentWidth = 550;
+         private Type? dynamicComponentType;
+--- a/ViabilityIQ.Web/Components/Pages/BanksPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/BanksPage.razor.cs
+@@ -29,7 +29,7 @@
+         //---------------------------------------------------------
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Banks/Funders";
+         private string AlertMessage = "Setup all base GLOBAL banks master-data that will be assumed and/or inherited by your accounts/loans.";
+@@ -39,8 +39,7 @@
+         private List<ZabDataTableAdvanced<Bank>.ColumnDefinition<Bank>> tableColumns = new();
+ 
+         // State Machine parameters for modal canvas controls
+-        private ZabOffCanvas? canvasShell;
+-        private bool canvasOpenStatus = false;
++
+         private string formTitle = "Manage Bank Account Record";
+         private long activeRecordId = 0;
+         private bool loadingStateActive = false;
+--- a/ViabilityIQ.Web/Components/Pages/BusinessPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/BusinessPage.razor.cs
+@@ -29,7 +29,7 @@
+         //---------------------------------------------------------
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Businesses";
+         private string AlertMessage = "Register a business before it can be assessed. Supply all relevant details that will assist the assessment to be more accurate.";
+--- a/ViabilityIQ.Web/Components/Pages/BusinessSectorPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/BusinessSectorPage.razor.cs
+@@ -25,7 +25,7 @@
+         [Inject] private IExcelEPPlusExportService ExcelService { get; set; } = default!;
+ 
+         // Alert
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Business Sectors";
+         private string AlertMessage = "Setup all base GLOBAL business sectors that will be assumed and/or inherited by your assessments.";
+--- a/ViabilityIQ.Web/Components/Pages/ClientPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/ClientPage.razor.cs
+@@ -29,7 +29,7 @@
+         //---------------------------------------------------------
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Client Register";
+         private string AlertMessage = "Register clients who will own businesses in your assessments. Provide as accurate and detailed data as possible to ensure more accurate statistics and projections.";
+--- a/ViabilityIQ.Web/Components/Pages/ClientTypePage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/ClientTypePage.razor.cs
+@@ -25,7 +25,7 @@
+         [Inject] private IExcelEPPlusExportService ExcelService { get; set; } = default!;
+ 
+         // Alert
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Client Types/Categories";
+         private string AlertMessage = "Register all classifications of your clients, these will be assumed by your assessment reports and dashboards.";
+--- a/ViabilityIQ.Web/Components/Pages/CompanyPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/CompanyPage.razor.cs
+@@ -28,7 +28,7 @@
+         //---------------------------------------------------------
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Organisation Profile";
+         private string AlertMessage = "This is the single Company represented by your tenant. Regions, Sites, users and subscriptions operate beneath this organisation.";
+--- a/ViabilityIQ.Web/Components/Pages/ExpenseTypePage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/ExpenseTypePage.razor.cs
+@@ -26,7 +26,7 @@
+ 
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Expense Types";
+         private string AlertMessage = "Register all expense types, these will be assumed by your assessment reports and dashboards.";
+--- a/ViabilityIQ.Web/Components/Pages/HomePage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/HomePage.razor.cs
+@@ -17,16 +17,16 @@
+         #region Injected Dependencies
+ 
+         [Inject]
+-        public CustomAuthenticationStateProvider AuthenticationStateProvider { get; set; }
++        public CustomAuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+ 
+         [Inject]
+-        public IAuthenticationService AuthService { get; set; }
++        public IAuthenticationService AuthService { get; set; } = default!;
+ 
+         [Inject]
+         public IDashboardDataService? DashboardDataService { get; set; }
+ 
+         [Inject]
+-        public ITenantAuthorizationService TenantAuthorizationService { get; set; }
++        public ITenantAuthorizationService TenantAuthorizationService { get; set; } = default!;
+ 
+         [Inject]
+         public NavigationManager? NavigationManager { get; set; }
+@@ -41,7 +41,7 @@
+        
+         /// Currently authenticated user
+        
+-        public ApplicationUser CurrentUser { get; set; }
++        public ApplicationUser? CurrentUser { get; set; }
+ 
+        
+         /// Current branch name
+@@ -81,7 +81,7 @@
+        
+         /// Urgent and upcoming assessment alerts
+        
+-        public AlertsModel AlertsData { get; set; }
++        public AlertsModel AlertsData { get; set; } = default!;
+ 
+        
+         /// System announcements
+--- a/ViabilityIQ.Web/Components/Pages/HomePageComponents/ImportantAlertsSectionComponent.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/HomePageComponents/ImportantAlertsSectionComponent.razor.cs
+@@ -22,13 +22,13 @@
+         /// Alert data containing urgent and upcoming assessments
+        
+         [Parameter]
+-        public AlertsModel Alerts { get; set; }
++        public AlertsModel Alerts { get; set; } = default!;
+ 
+        
+         /// System announcements to display
+        
+         [Parameter]
+-        public List<SystemAnnouncementModel> Announcements { get; set; }
++        public List<SystemAnnouncementModel> Announcements { get; set; } = new();
+ 
+        
+         /// Callback when user dismisses an alert
+--- a/ViabilityIQ.Web/Components/Pages/Identity/Admin.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/Identity/Admin.razor.cs
+@@ -11,6 +11,7 @@
+     {
+         [Inject] JSRuntime? JS { get; set; }
+         [Inject] private IUserService? UserService { get; set; } 
++        [Inject] private ILogger<Admin> Logger { get; set; } = default!;
+         private List<ApplicationUser>? AllUsers;
+         private Dictionary<string, List<string>> UserRoles = new();
+ 
+@@ -32,7 +33,7 @@
+             }
+             catch (Exception ex)
+             {
+-                // Handle error
++                Logger.LogError(ex, "Unable to load administration users");
+             }
+         }
+ 
+--- a/ViabilityIQ.Web/Components/Pages/Identity/Dashboards.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/Identity/Dashboards.razor.cs
+@@ -16,6 +16,7 @@
+         [Inject] private IAuthenticationService AuthService { get; set; } = null!;
+         [Inject] private IUserService UserService { get; set; } = null!;
+         [Inject] private NavigationManager Navigation { get; set; } = null!;
++        [Inject] private ILogger<Dashboards> Logger { get; set; } = default!;
+ 
+ 
+         private ApplicationUser? CurrentUser;
+@@ -39,7 +40,7 @@
+             }
+             catch (Exception ex)
+             {
+-                // Handle error
++                Logger.LogError(ex, "Unable to load the user dashboard");
+             }
+         }
+ 
+--- a/ViabilityIQ.Web/Components/Pages/Identity/ForgotPassword.razor
++++ b/ViabilityIQ.Web/Components/Pages/Identity/ForgotPassword.razor
+@@ -47,7 +47,7 @@
+ 
+     private bool showResetForm = false;
+     private long resetUserId;  // ✅ Changed to long
+-    private string resetToken;
++    private string? resetToken;
+ 
+ 
+     private async Task HandleRequestReset(ForgotPasswordRequest request)
+@@ -89,7 +89,7 @@
+ 
+         if (result.Success)
+         {
+-            ToastService.ShowSuccess(result.Messages.First(), "Password Reset Successful");
++            ToastService.ShowSuccess(result.Messages.FirstOrDefault() ?? "Your password was reset.", "Password Reset Successful");
+             await Task.Delay(1500);
+             Navigation.NavigateTo("/login");
+         }
+--- a/ViabilityIQ.Web/Components/Pages/IncomeTypePage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/IncomeTypePage.razor.cs
+@@ -26,7 +26,7 @@
+ 
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Revenue Streams";
+         private string AlertMessage = "Register all revenue streams, these will be assumed by your assessment reports and dashboards.";
+--- a/ViabilityIQ.Web/Components/Pages/LoanTypesPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/LoanTypesPage.razor.cs
+@@ -27,7 +27,7 @@
+ 
+         // Alert
+         //---------------------------------------------------------
+-        private bool blAlert = true;
++
+         private ViqAlertComponent.AlertSeverity AlertSeverity = ViqAlertComponent.AlertSeverity.Info;
+         private string AlertHeading = "Loan Types";
+         private string AlertMessage = "Register types of typical loans here. Each loan type will have different implications like interest rates and regulations.";
+--- a/ViabilityIQ.Web/Components/Pages/PageFormComponents/AssessmentsFormComponent.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages/PageFormComponents/AssessmentsFormComponent.razor.cs
+@@ -16,6 +16,7 @@
+         [Inject] private IGenericDataRepository<Assessment> assessmentRepository { get; set; } = default!;
+         [Inject] private IGenericDataRepository<BusinessDto> businessLookupRepository { get; set; } = default!;
+         [Inject] private OffCanvasStateService? OffcanvasService { get; set; } = default!;  // ✅ ADD THIS
++        [Inject] private ILogger<AssessmentsFormComponent> Logger { get; set; } = default!;
+ 
+         [Parameter] public long AssessmentId { get; set; } = 0;
+ 
+@@ -72,7 +73,10 @@
+                 }
+ 
+             }
+-            catch { /* Graceful configuration fallback */ }
++            catch (Exception ex)
++            {
++                Logger.LogError(ex, "Unable to load assessment form business options.");
++            }
+         }
+ 
+         protected override async Task OnParametersSetAsync()
+@@ -99,7 +103,7 @@
+                 }
+                 catch (Exception ex)
+                 {
+-                    // Handle exception
++                    Logger.LogError(ex, "Unable to load assessment {AssessmentId}.", AssessmentId);
+                 }
+                 finally
+                 {
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentAssetDetailsPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentAssetDetailsPage.razor.cs
+@@ -77,7 +77,7 @@
+     }
+     private ZabConfirmDialogComponent? ConfirmDeactivateDialog { get; set; }
+     private HashSet<long> ExpandedAssetIds { get; } = new();
+-    private List<AssetDashboardRow> Assets { get; set; } = new();
++    private List<AssetDashboardRow> AssetRows { get; set; } = new();
+     private List<AssetAlertItem> AssetAlerts { get; set; } = new();
+ 
+     private IEnumerable<AssetDashboardRow> FilteredAssets
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentAssetSummaryPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentAssetSummaryPage.razor.cs
+@@ -115,7 +115,7 @@
+         catch (Exception ex)
+         {
+             Logger.LogError(ex, "Error loading summary assets for assessment {AssessmentId}", AssessmentId);
+-            Toast.ShowError(ex.Message, SessionService?.AppTitle);
++            Toast.ShowError(ex.Message, SessionService?.AppTitle ?? "Error");
+         }
+         finally
+         {
+@@ -163,7 +163,7 @@
+         catch (JSException ex)
+         {
+             Logger.LogError(ex, "Could not print the asset summary page");
+-            Toast.ShowError("The print preview could not be opened.", SessionService?.AppTitle);
++            Toast.ShowError("The print preview could not be opened.", SessionService?.AppTitle ?? "Error");
+         }
+         finally
+         {
+@@ -289,7 +289,7 @@
+         {
+             if (result.Success)
+             {
+-                Toast.ShowSuccess(result.Message, SessionService?.AppTitle);
++                Toast.ShowSuccess(result.Message, SessionService?.AppTitle ?? "Success");
+                 if (result.RefreshGrid)
+                 {
+                     await LoadAndMapAssetsData();
+@@ -299,7 +299,7 @@
+             }
+             else
+             {
+-                Toast.ShowError(result.Message, SessionService?.AppTitle);
++                Toast.ShowError(result.Message, SessionService?.AppTitle ?? "Error");
+             }
+         }
+         catch (Exception ex)
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentLoanRepaymentsPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentLoanRepaymentsPage.razor.cs
+@@ -106,7 +106,7 @@
+             catch (Exception ex)
+             {
+                 Logger?.LogError(ex, "Error initializing AssessmentLoanRepaymentsPage");
+-                _Toast?.ShowError(ex.Message, sessionService?.AppTitle);
++                _Toast?.ShowError(ex.Message, sessionService?.AppTitle ?? "Error");
+             }
+         }
+ 
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentSettingsPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentSettingsPage.razor.cs
+@@ -38,7 +38,7 @@
+         private VATEditComponent? VATEditRef;
+         private OpeningBalancesComponent? OpeningBalancesRef;
+         private DebtorsCreditorsComponent? DebtorsCreditorsRef;
+-        private DirectorWagesComponent? DirectorWagesRef;
++
+         private SalesCategoryListComponent? SalesCategoryListRef;
+         private AssessmentLoansListComponent? AssessmentLoansListRef;
+ 
+@@ -58,7 +58,7 @@
+         private Type? ActiveFormType { get; set; }
+         private Dictionary<string, object> ActiveFormParameters { get; set; } = new();
+ 
+-        private string? str_sql;                
++
+ 
+         protected override async Task OnInitializedAsync()
+         {
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentVATPage.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/AssessmentVATPage.razor.cs
+@@ -172,7 +172,7 @@
+                     ComponentType = typeof(VatAdjustmentComponent),
+                     Parameters = new Dictionary<string, object>
+                     {                        
+-                        { "AssessmentId", sessionService.AssessmentId }
++                        { "AssessmentId", AssessmentId }
+                     },                    
+                     ResultCallback = async (result) => await ProcessVATAdjustmentResult(result)
+                 });
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentLoansListComponent.razor.cs
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentLoansListComponent.razor.cs
+@@ -22,7 +22,7 @@
+ 
+         protected override async Task OnParametersSetAsync()
+         {
+-            AssessmentId = sessionService.AssessmentId.Value;
++            AssessmentId = sessionService?.AssessmentId ?? AssessmentId;
+             await LoadAssessmentLoanAsync();
+         }
+ 
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowBusinessIndicatorsComponent.razor
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowBusinessIndicatorsComponent.razor
+@@ -84,7 +84,7 @@
+         _ => "At risk"
+     };
+ 
+-    private string InterestCoverStatus => Projection.Viability.InterestCover switch
++    private string InterestCoverStatus => Projection!.Viability.InterestCover switch
+     {
+         null when Projection.Summary.InterestExpense == 0m && Projection.Summary.EBIT > 0m => "No interest burden",
+         null => "Not available",
+@@ -95,7 +95,7 @@
+         _ => "Critical"
+     };
+ 
+-    private string AssetEfficiencyStatus => Projection.Viability.AssetTurnover switch
++    private string AssetEfficiencyStatus => Projection!.Viability.AssetTurnover switch
+     {
+         null => "Not available",
+         >= 1.5m => "Strong",
+@@ -104,11 +104,11 @@
+         _ => "Low"
+     };
+ 
+-    private string MarginOfSafetyClass => StatusClass(Projection.Viability.MarginOfSafety, 0.20m, 0.10m);
+-    private string InterestCoverClass => Projection.Viability.InterestCover is null
++    private string MarginOfSafetyClass => StatusClass(Projection!.Viability.MarginOfSafety, 0.20m, 0.10m);
++    private string InterestCoverClass => Projection!.Viability.InterestCover is null
+         ? "status-neutral"
+         : StatusClass(Projection.Viability.InterestCover, 2m, 1.5m);
+-    private string AssetEfficiencyClass => Projection.Viability.AssetTurnover is null
++    private string AssetEfficiencyClass => Projection!.Viability.AssetTurnover is null
+         ? "status-neutral"
+         : StatusClass(Projection.Viability.AssetTurnover, 1m, 0.5m);
+ 
+--- a/ViabilityIQ.Web/Components/Pages_Website/ViabilityIQweb.razor
++++ b/ViabilityIQ.Web/Components/Pages_Website/ViabilityIQweb.razor
+@@ -142,7 +142,7 @@
+                 Your data is encrypted in transit and at rest.
+             </p>
+         </div>
+-        <ContactForm />
++        <ContactFormComponent />
+     </div>
+ </section>
+ 
+--- a/ViabilityIQ.Web/Services/CanvasRequest.cs
++++ b/ViabilityIQ.Web/Services/CanvasRequest.cs
+@@ -7,7 +7,7 @@
+         public Func<SaveResult, Task>? ResultCallback { get; set; }
+         public string? HeaderIcon { get; init; }
+         public string Title { get; set; } = string.Empty;
+-        public Type ComponentType { get; set; } = default;
++        public Type ComponentType { get; set; } = default!;
+         //public Dictionary<string, object>? Parameters { get; set; } 
+         public object? Parameters { get; set; }
+         public int Width { get; set; } = 700;

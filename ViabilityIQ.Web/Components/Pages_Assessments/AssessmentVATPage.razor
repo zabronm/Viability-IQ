@@ -17,14 +17,14 @@
                 <div class="vat-header">
                     <div class="vat-title-section">
                         <h2 class="vat-page-title">VAT Projections & Schedule</h2>
-                        <p class="vat-page-subtitle">Assessment ID: #ASSESS-2026-9042 | 12-Month Tax Modeling</p>
+                        <p class="vat-page-subtitle">Assessment ID: #@AssessmentId | 12-Month Tax Modeling</p>
                     </div>
                     <div class="vat-actions">
                         <button class="btn-vat-secondary" @onclick="ExportReport">
                             <i class="bi bi-download"></i> Export Report
                         </button>
-                        <button class="btn-vat-primary" @onclick="SaveChanges">
-                            <i class="bi bi-check2-all"></i> Save Changes
+                        <button class="btn-vat-primary" @onclick="RefreshScheduleAsync">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh Schedule
                         </button>
                     </div>
                 </div>
@@ -36,16 +36,32 @@
                         <span class="text-muted">Loading VAT projections...</span>
                     </div>
                 }
+                else if (!string.IsNullOrWhiteSpace(LoadError))
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <span>@LoadError</span>
+                        <button type="button" class="btn btn-sm btn-outline-danger ms-2" @onclick="RefreshScheduleAsync">
+                            Retry
+                        </button>
+                    </div>
+                }
                 else
                 {
+                    @if (IsLegacyCompletedProjection)
+                    {
+                        <div class="alert alert-warning" role="alert">
+                            This completed assessment predates frozen snapshots. VAT results still use current assessment data and may change if inputs or calculation rules change. Re-open and complete it again to freeze the current results.
+                        </div>
+                    }
+
                     <section class="vat-kpi-grid" aria-label="VAT performance indicators">
                         <article class="vat-kpi-card vat-kpi-output">
                             <div class="vat-kpi-heading">
                                 <span>Output VAT</span>
                                 <span class="vat-kpi-icon"><i class="bi bi-receipt-cutoff"></i></span>
                             </div>
-                            <strong class="vat-kpi-value">R @TotalOutputVat.ToString("N0")</strong>
-                            <span class="vat-kpi-caption">VAT charged on taxable sales</span>
+                            <strong class="vat-kpi-value">R @TotalOutputVat.ToString("N2")</strong>
+                            <span class="vat-kpi-caption">VAT charged on taxable sales, including adjustments</span>
                             <span class="vat-kpi-decoration"></span>
                         </article>
 
@@ -54,8 +70,8 @@
                                 <span>Input VAT</span>
                                 <span class="vat-kpi-icon"><i class="bi bi-box-arrow-in-down"></i></span>
                             </div>
-                            <strong class="vat-kpi-value">R @TotalInputVat.ToString("N0")</strong>
-                            <span class="vat-kpi-caption">Recoverable VAT on purchases</span>
+                            <strong class="vat-kpi-value">R @TotalInputVat.ToString("N2")</strong>
+                            <span class="vat-kpi-caption">Recoverable VAT, including adjustments</span>
                             <span class="vat-kpi-decoration"></span>
                         </article>
 
@@ -64,7 +80,7 @@
                                 <span>VATable Sales</span>
                                 <span class="vat-kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
                             </div>
-                            <strong class="vat-kpi-value">R @TotalVatAbleSales.ToString("N0")</strong>
+                            <strong class="vat-kpi-value">R @TotalVatAbleSales.ToString("N2")</strong>
                             <span class="vat-kpi-caption">Annual taxable revenue</span>
                             <span class="vat-kpi-decoration"></span>
                         </article>
@@ -74,8 +90,8 @@
                                 <span>Net VAT Payable</span>
                                 <span class="vat-kpi-icon"><i class="bi bi-calculator"></i></span>
                             </div>
-                            <strong class="vat-kpi-value">R @TotalNetVatPayable.ToString("N0")</strong>
-                            <span class="vat-kpi-caption">Output VAT less input VAT</span>
+                            <strong class="vat-kpi-value">R @TotalNetVatPayable.ToString("N2")</strong>
+                            <span class="vat-kpi-caption">Output VAT less input VAT, including adjustments</span>
                             <span class="vat-kpi-decoration"></span>
                         </article>
 
@@ -84,7 +100,7 @@
                                 <span>VATable Purchases</span>
                                 <span class="vat-kpi-icon"><i class="bi bi-cart-check"></i></span>
                             </div>
-                            <strong class="vat-kpi-value">R @TotalVatAblePurchases.ToString("N0")</strong>
+                            <strong class="vat-kpi-value">R @TotalVatAblePurchases.ToString("N2")</strong>
                             <span class="vat-kpi-caption">Annual taxable purchases</span>
                             <span class="vat-kpi-decoration"></span>
                         </article>
@@ -115,32 +131,23 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <!-- Base Engine Projections -->
+                                <!-- Assessment-specific projections -->
                                 <tr>
-                                    <td class="fw-semibold text-dark">Gross Sales (Revenue)</td>
+                                    <td class="fw-semibold text-dark">VATable Sales</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end text-muted">@GetMonthlyValue(Sales, i).ToString("N0")</td>
+                                        <td class="text-end text-muted">@GetMonthlyValue(x => x.TaxableSales, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end fw-bold text-dark">@GetTotal(Sales).ToString("N0")</td>
+                                    <td class="text-end fw-bold text-dark">@TotalVatAbleSales.ToString("N2")</td>
                                     <td></td>
                                 </tr>
                                 <tr>
                                     <td class="fw-semibold text-dark">Taxable Purchases</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end text-muted">@GetMonthlyValue(Purchases, i).ToString("N0")</td>
+                                        <td class="text-end text-muted">@GetMonthlyValue(x => x.TaxablePurchases, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end fw-bold text-dark">@GetTotal(Purchases).ToString("N0")</td>
-                                    <td></td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-semibold text-dark">Operating Expenses</td>
-                                    @for (int i = 0; i < 12; i++)
-                                    {
-                                        <td class="text-end text-muted">@GetMonthlyValue(Expenses, i).ToString("N0")</td>
-                                    }
-                                    <td class="text-end fw-bold text-dark">@GetTotal(Expenses).ToString("N0")</td>
+                                    <td class="text-end fw-bold text-dark">@TotalVatAblePurchases.ToString("N2")</td>
                                     <td></td>
                                 </tr>
 
@@ -151,27 +158,27 @@
                                     <td class="text-secondary">Output VAT (Calculated)</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end text-secondary">@CalcOutput[i].ToString("N0")</td>
+                                        <td class="text-end text-secondary">@GetMonthlyValue(x => x.OutputVat, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end text-secondary">@CalcOutput.Sum().ToString("N0")</td>
+                                    <td class="text-end text-secondary">@VatSchedule.Sum(x => x.OutputVat).ToString("N2")</td>
                                     <td></td>
                                 </tr>
                                 <tr>
                                     <td class="text-secondary">Input VAT (Calculated)</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end text-secondary">@CalcInput[i].ToString("N0")</td>
+                                        <td class="text-end text-secondary">@GetMonthlyValue(x => x.StockInputVat + x.ExpenseInputVat, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end text-secondary">@CalcInput.Sum().ToString("N0")</td>
+                                    <td class="text-end text-secondary">@VatSchedule.Sum(x => x.StockInputVat + x.ExpenseInputVat).ToString("N2")</td>
                                     <td></td>
                                 </tr>
                                 <tr>
                                     <td class="fw-bold text-secondary">Net VAT Payable (Calc)</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end fw-bold text-secondary">@CalcNet[i].ToString("N0")</td>
+                                        <td class="text-end fw-bold text-secondary">@GetMonthlyValue(x => x.OutputVat - x.StockInputVat - x.ExpenseInputVat, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end fw-bold text-secondary">@CalcNet.Sum().ToString("N0")</td>
+                                    <td class="text-end fw-bold text-secondary">@VatSchedule.Sum(x => x.OutputVat - x.StockInputVat - x.ExpenseInputVat).ToString("N2")</td>
                                     <td></td>
                                 </tr>
 
@@ -184,27 +191,27 @@
                                     <td class="fw-semibold text-marble">Adjusted Output VAT</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end fw-semibold text-dark">@AdjOutput[i].ToString("N0")</td>
+                                        <td class="text-end fw-semibold text-dark">@GetMonthlyValue(x => x.OutputVat + x.AdjustmentOutputVat, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end fw-bold text-dark">@AdjOutput.Sum().ToString("N0")</td>
+                                    <td class="text-end fw-bold text-dark">@VatSchedule.Sum(x => x.OutputVat + x.AdjustmentOutputVat).ToString("N2")</td>
                                     <td></td>
                                 </tr>
                                 <tr>
                                     <td class="fw-semibold text-marble">Adjusted Input VAT</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end fw-semibold text-dark">@AdjInput[i].ToString("N0")</td>
+                                        <td class="text-end fw-semibold text-dark">@GetMonthlyValue(x => x.InputVat, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end fw-bold text-dark">@AdjInput.Sum().ToString("N0")</td>
+                                    <td class="text-end fw-bold text-dark">@VatSchedule.Sum(x => x.InputVat).ToString("N2")</td>
                                     <td></td>
                                 </tr>
                                 <tr class="table-highlight-row">
                                     <td class="fw-bold text-marble">Net Payable (Adjusted)</td>
                                     @for (int i = 0; i < 12; i++)
                                     {
-                                        <td class="text-end fw-bold text-marble">@AdjNet[i].ToString("N0")</td>
+                                        <td class="text-end fw-bold text-marble">@GetMonthlyValue(x => x.VatPayable, i).ToString("N2")</td>
                                     }
-                                    <td class="text-end fw-bold text-marble">@AdjNet.Sum().ToString("N0")</td>
+                                    <td class="text-end fw-bold text-marble">@TotalNetVatPayable.ToString("N2")</td>
                                     <td class="text-center">
                                         <button class="btn btn-sm btn-outline-marble" @onclick="OpenAdjustmentOffCanvas">
                                             <i class="bi bi-sliders"></i> Adjust VAT

@@ -72,6 +72,18 @@ public sealed class AssessmentReportService : IAssessmentReportService
 
         var definition = ReportCatalogue.Get(reportType);
         var ready = assessment.blSales > 0 && assessment.blExpenses > 0;
+        var readinessWarnings = new List<string>();
+        if (!ready)
+        {
+            readinessWarnings.Add(
+                "Sales and/or expense readiness has not been confirmed. Interpret results as a draft.");
+        }
+        if (projection.IsLegacyCompletedProjection)
+        {
+            readinessWarnings.Add(
+                "This completed assessment predates frozen snapshots. Results use current assessment data and may change if inputs or calculation rules change.");
+        }
+
         return new ReportDocument
         {
             Definition = definition,
@@ -84,8 +96,9 @@ public sealed class AssessmentReportService : IAssessmentReportService
                 assessment.AssessmentStartDate, startMonth, endMonth),
             GeneratedAtUtc = DateTime.UtcNow,
             ReadinessStatus = ready ? "Projection baseline ready" : "Draft / incomplete baseline",
-            ReadinessWarning = ready ? null :
-                "Sales and/or expense readiness has not been confirmed. Interpret results as a draft.",
+            ReadinessWarning = readinessWarnings.Count == 0
+                ? null
+                : string.Join(" ", readinessWarnings),
             Sections = reportType switch
             {
                 ReportType.AssessmentSummary =>

@@ -31,3 +31,23 @@
     font-size: .64rem;
     line-height: 1.4;
 }
+
+.loan-repayment-grid > .viq-form-field {
+    align-content: start;
+}
+
+.loan-repayment-grid > .viq-form-field > .viq-form-control {
+    height: 2.4rem;
+    min-height: 2.4rem;
+    align-self: start;
+}
+
+.loan-field-note {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0 .1rem;
+    max-width: 32ch;
+    color: #64748b;
+    font-size: .62rem;
+    line-height: 1.35;
+}

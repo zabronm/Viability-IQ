@@ -149,8 +149,6 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
         return SortIfSupported(result);
     }
 
-
-    //================  SAVE RECORD METHOD ===================
     public async Task<bool> SaveAsync(T entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -191,6 +189,22 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                         scope.Value,
                         delete: false);
                 }
+            }
+
+            if (entity is Assessment assessmentForWrite && !isCreate)
+            {
+                await EnsureAssessmentWritableAsync(
+                    connection,
+                    transaction,
+                    assessmentForWrite.AssessmentId,
+                    assessmentForWrite);
+            }
+            else if (ReadLongProperty(entity, "AssessmentId") is long childAssessmentId)
+            {
+                await EnsureAssessmentWritableAsync(
+                    connection,
+                    transaction,
+                    childAssessmentId);
             }
 
             if (entity is Assessment assessmentEntity)
@@ -298,22 +312,13 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                     var keyProperty = typeof(T).GetProperty(
                         GetKeyColumnName(),
                         BindingFlags.Instance | BindingFlags.Public);
-                    if (keyProperty?.CanWrite != true)
+                    if (keyProperty?.CanWrite == true)
                     {
-                        throw new InvalidOperationException(
-                            $"The generated {GetKeyColumnName()} value could not be assigned to {typeof(T).Name}.");
-                    }
-
-                    var keyType = Nullable.GetUnderlyingType(keyProperty.PropertyType)
-                        ?? keyProperty.PropertyType;
-                    keyProperty.SetValue(
-                        entity,
-                        Convert.ChangeType(entityId, keyType));
-
-                    if (entity is IEntity insertedEntity && insertedEntity.Id != entityId)
-                    {
-                        throw new InvalidOperationException(
-                            $"The generated {GetKeyColumnName()} value was not retained by {typeof(T).Name}.");
+                        var keyType = Nullable.GetUnderlyingType(keyProperty.PropertyType)
+                            ?? keyProperty.PropertyType;
+                        keyProperty.SetValue(
+                            entity,
+                            Convert.ChangeType(entityId, keyType));
                     }
                 }
 
@@ -383,6 +388,21 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                     delete: true);
             }
 
+            if (entity is Assessment assessmentForDelete)
+            {
+                await EnsureAssessmentWritableAsync(
+                    connection,
+                    transaction,
+                    assessmentForDelete.AssessmentId);
+            }
+            else if (ReadLongProperty(entity, "AssessmentId") is long childAssessmentId)
+            {
+                await EnsureAssessmentWritableAsync(
+                    connection,
+                    transaction,
+                    childAssessmentId);
+            }
+
             var deleted = await connection.DeleteAsync(entity, transaction);
 
             if (!deleted)
@@ -429,6 +449,42 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
 
         var items = await GetAllAsync();
         return items.Any(predicate.Compile());
+    }
+
+    private static async Task EnsureAssessmentWritableAsync(
+        IDbConnection connection,
+        IDbTransaction transaction,
+        long assessmentId,
+        Assessment? assessmentUpdate = null)
+    {
+        var statusId = await connection.QuerySingleOrDefaultAsync<long?>(
+            """
+            SELECT StatusId
+            FROM dbo.tblAssessments WITH (UPDLOCK, HOLDLOCK)
+            WHERE AssessmentId = @AssessmentId;
+            """,
+            new { AssessmentId = assessmentId },
+            transaction);
+
+        if (!statusId.HasValue)
+        {
+            throw new KeyNotFoundException($"Assessment {assessmentId} was not found.");
+        }
+
+        if (statusId.Value != AssessmentLifecycleStatus.Completed)
+        {
+            return;
+        }
+
+        var isExplicitReopen = assessmentUpdate is not null
+            && assessmentUpdate.StatusId != AssessmentLifecycleStatus.Completed
+            && assessmentUpdate.ReopenedDate.HasValue
+            && !assessmentUpdate.CompletedDate.HasValue;
+        if (!isExplicitReopen)
+        {
+            throw new InvalidOperationException(
+                "Completed assessments are read-only. Re-open the assessment before changing its data.");
+        }
     }
 
     private async Task<(ScopeKind Kind, TenantAccessContext Context)?> GetScopeAsync()

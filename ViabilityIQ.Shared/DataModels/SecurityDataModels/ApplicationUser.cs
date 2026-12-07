@@ -26,6 +26,7 @@ namespace ViabilityIQ.Shared.DataModels.SecurityDataModels
         public DateTime? LastLogoutAt { get; set; }
         public bool IsActive { get; set; } = true;
         public bool MustChangePassword { get; set; }
+        public bool EmailConfirmationRequired { get; set; }
 
         // Navigation properties
         //public ICollection<ApplicationRole> Roles { get; set; } = new List<ApplicationRole>();

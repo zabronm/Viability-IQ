@@ -1,0 +1,250 @@
+diff --git a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/IncomeSalesFormComponent.razor b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/IncomeSalesFormComponent.razor
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/IncomeSalesFormComponent.razor
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/IncomeSalesFormComponent.razor
+@@ -62,6 +62,6 @@
+                     <div class="viq-form-field">
+                         <label for="salesAnnualTarget">Annual target amount</label>
+-                        <input id="salesAnnualTarget" type="number" class="viq-form-control"
+-                               @bind="BulkAnnualValueTarget" />
++                        <InputDecimal2 id="salesAnnualTarget" class="viq-form-control"
++                                       step="0.01" @bind-Value="BulkAnnualValueTarget" />
+                     </div>
+                     <div class="viq-form-field">
+@@ -90,8 +90,8 @@
+                         <div class="viq-form-field">
+                             <label for="@($"salesMonth{index + 1}")">Month @(index + 1)</label>
+-                            <input id="@($"salesMonth{index + 1}")" type="number"
+-                                   class="viq-form-control"
+-                                   @bind="MonthlyValues[index]"
+-                                   @bind:event="oninput" />
++                            <InputDecimal2 id="@($"salesMonth{index + 1}")"
++                                           class="viq-form-control"
++                                           step="0.01"
++                                           @bind-Value="MonthlyValues[index]" />
+                         </div>
+                     }
+diff --git a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentExpensesFormComponent.razor b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentExpensesFormComponent.razor
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentExpensesFormComponent.razor
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentExpensesFormComponent.razor
+@@ -76,6 +76,6 @@
+                     <div class="viq-form-field">
+                         <label for="monthlyAllocation">Monthly amount</label>
+-                        <input id="monthlyAllocation" type="number" class="viq-form-control"
+-                               @bind="FormModel.SameMonthlyAmount" />
++                        <InputDecimal2 id="monthlyAllocation" class="viq-form-control"
++                                       step="0.01" @bind-Value="FormModel.SameMonthlyAmount" />
+                     </div>
+                     <div class="viq-form-field">
+@@ -104,7 +104,8 @@
+                         <div class="viq-form-field">
+                             <label for="@($"expenseProjectionMonth{index + 1}")">Month @(index + 1)</label>
+-                            <InputNumber id="@($"expenseProjectionMonth{index + 1}")"
+-                                         class="viq-form-control"
+-                                         @bind-Value="MonthlyValues[index]" />
++                            <InputDecimal2 id="@($"expenseProjectionMonth{index + 1}")"
++                                           class="viq-form-control"
++                                           step="0.01"
++                                           @bind-Value="MonthlyValues[index]" />
+                         </div>
+                     }
+diff --git a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentStockFormComponent.razor b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentStockFormComponent.razor
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentStockFormComponent.razor
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentStockFormComponent.razor
+@@ -64,5 +64,5 @@
+                 <div class="viq-form-field">
+                     <label for="expenseBulkTarget">Distribution value</label>
+-                    <input id="expenseBulkTarget" type="number" class="viq-form-control" @bind="BulkTargetValue" />
++                    <InputDecimal2 id="expenseBulkTarget" class="viq-form-control" step="0.01" @bind-Value="BulkTargetValue" />
+                 </div>
+                 <div class="viq-form-field">
+@@ -91,6 +91,6 @@
+                     <div class="viq-form-field">
+                         <label for="@($"expenseMonth{idx + 1}")">Month @(idx + 1)</label>
+-                        <input id="@($"expenseMonth{idx + 1}")" type="number" class="viq-form-control"
+-                               @bind="MonthlyValues[idx]" @bind:event="oninput" />
++                        <InputDecimal2 id="@($"expenseMonth{idx + 1}")" class="viq-form-control" step="0.01"
++                                       @bind-Value="MonthlyValues[idx]" />
+                     </div>
+                 }
+diff --git a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentLoanRepaymentFormComponent.razor b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentLoanRepaymentFormComponent.razor
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentLoanRepaymentFormComponent.razor
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/PageFormComponents/AssessmentLoanRepaymentFormComponent.razor
+@@ -56,7 +56,7 @@
+                 <div class="viq-form-field">
+                     <label for="bulkExtraAmount">Bulk extra amount</label>
+-                    <input id="bulkExtraAmount" type="number" step="0.01"
+-                           class="viq-form-control text-end" placeholder="0.00"
+-                           @bind="BulkExtraAmount" />
++                    <InputDecimal2 id="bulkExtraAmount" step="0.01"
++                                   class="viq-form-control text-end" placeholder="0.00"
++                                   @bind-Value="BulkExtraAmount" />
+                 </div>
+                 <div class="viq-repayment-tool-actions">
+@@ -107,8 +107,8 @@
+                                     </td>
+                                     <td>
+-                                        <input type="number"
+-                                               class="viq-repayment-value viq-repayment-extra"
+-                                               @bind="ActiveRepaymentModel.MonthlyLines[idx].Extra"
+-                                               @bind:event="oninput" min="0" step="0.01" />
++                                        <InputDecimal2 class="viq-repayment-value viq-repayment-extra"
++                                                       @bind-Value="ActiveRepaymentModel.MonthlyLines[idx].Extra"
++                                                       UpdateOnInput="true"
++                                                       min="0" step="0.01" />
+                                     </td>
+                                     <td class="viq-repayment-total">
+diff --git a/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor b/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor
+@@ -61,5 +61,5 @@
+                             <title>Stock @month.MonthLabel: @month.StockPurchases.ToString("N0")</title>
+                         </rect>
+-                        <rect x="@(x + 5)" y="@expensesY" width="@BarWidth" height="@expensesHeight" rx="1.5" fill="#7c3aed">
++                        <rect x="@(x + 5)" y="@expensesY" width="@BarWidth" height="@expensesHeight" rx="1.5" fill="#FF4500">
+                             <title>Expenses @month.MonthLabel: @month.OperatingExpenses.ToString("N0")</title>
+                         </rect>
+diff --git a/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor.css b/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor.css
+--- a/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor.css
++++ b/ViabilityIQ.Web/Components/Pages_Assessments/ProjectionComponents/CashflowPerformanceChartComponent.razor.css
+@@ -46,5 +46,5 @@
+ 
+ .expenses-colour {
+-    background: #7c3aed;
++    background: #FF4500;
+ }
+ 
+diff --git a/ViabilityIQ.Web/Components/CommonComponents/InputDecimal2.razor b/ViabilityIQ.Web/Components/CommonComponents/InputDecimal2.razor
+new file mode 100644
+--- /dev/null
++++ b/ViabilityIQ.Web/Components/CommonComponents/InputDecimal2.razor
+@@ -0,0 +1,130 @@
++@using System.Globalization
++@using Microsoft.AspNetCore.Components.Forms
++@typeparam TValue
++@inherits InputBase<TValue>
++
++<input @attributes="AdditionalAttributes"
++       class="@CssClass"
++       type="number"
++       value="@_displayValue"
++       @onfocus="HandleFocus"
++       @oninput="HandleInput"
++       @onchange="HandleChange"
++       @onblur="HandleBlur" />
++
++@code {
++    [Parameter]
++    public bool UpdateOnInput { get; set; }
++
++    private string _displayValue = string.Empty;
++    private bool _isFocused;
++    private bool _isDirty;
++    private bool _hasInvalidInput;
++
++    protected override void OnParametersSet()
++    {
++        base.OnParametersSet();
++
++        if (!_isFocused && !_hasInvalidInput)
++            _displayValue = FormatValueAsString(CurrentValue) ?? string.Empty;
++    }
++
++    private void HandleFocus(FocusEventArgs _)
++    {
++        _isFocused = true;
++        _displayValue = FormatValueAsString(CurrentValue) ?? string.Empty;
++    }
++
++    private void HandleInput(ChangeEventArgs args)
++    {
++        var value = args.Value?.ToString() ?? string.Empty;
++        _isDirty |= !string.Equals(value, _displayValue, StringComparison.Ordinal);
++        _displayValue = value;
++
++        if (UpdateOnInput && TryParseInputValue(value, out var parsedValue))
++        {
++            CurrentValue = parsedValue;
++            _hasInvalidInput = false;
++        }
++    }
++
++    private void HandleChange(ChangeEventArgs args)
++    {
++        _displayValue = args.Value?.ToString() ?? string.Empty;
++        if (!_isDirty)
++            return;
++
++        if (TryParseInputValue(_displayValue, out var parsedValue))
++        {
++            CurrentValue = parsedValue;
++            _hasInvalidInput = false;
++        }
++        else
++        {
++            CurrentValueAsString = _displayValue;
++            _hasInvalidInput = true;
++        }
++    }
++
++    private void HandleBlur(FocusEventArgs _)
++    {
++        _isFocused = false;
++
++        if (!_isDirty)
++        {
++            _displayValue = FormatValueAsString(CurrentValue) ?? string.Empty;
++            return;
++        }
++
++        CurrentValueAsString = _displayValue;
++        if (TryParseInputValue(_displayValue, out var parsedValue))
++        {
++            _displayValue = FormatValueAsString(parsedValue) ?? string.Empty;
++            _hasInvalidInput = false;
++        }
++        else
++        {
++            _hasInvalidInput = true;
++        }
++
++        _isDirty = false;
++    }
++
++    protected override bool TryParseValueFromString(
++        string? value,
++        out TValue result,
++        [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? validationErrorMessage)
++    {
++        if (TryParseInputValue(value, out result))
++        {
++            validationErrorMessage = null;
++            return true;
++        }
++
++        validationErrorMessage = "Enter a valid amount.";
++        return false;
++    }
++
++    private static bool TryParseInputValue(string? value, out TValue result)
++    {
++        if (string.IsNullOrWhiteSpace(value) && Nullable.GetUnderlyingType(typeof(TValue)) == typeof(decimal))
++        {
++            result = default!;
++            return true;
++        }
++
++        if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedValue))
++        {
++            result = (TValue)(object)parsedValue;
++            return true;
++        }
++
++        result = default!;
++        return false;
++    }
++
++    protected override string? FormatValueAsString(TValue? value) =>
++        value is decimal decimalValue
++            ? decimalValue.ToString("F2", CultureInfo.InvariantCulture)
++            : string.Empty;
++}

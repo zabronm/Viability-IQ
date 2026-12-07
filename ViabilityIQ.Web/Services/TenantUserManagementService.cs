@@ -1,13 +1,18 @@
 using System.Data;
 using System.Net;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Dapper;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Configuration;
 using ViabilityIQ.Application.Dtos;
+using ViabilityIQ.Application.Dtos.IdentityDtos;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Infrastructure.DbFactory;
 using ViabilityIQ.Shared.DataModels.SecurityDataModels;
 using ViabilityIQ.Shared.SharedModels;
+using System.Text;
 
 namespace ViabilityIQ.Web.Services;
 
@@ -27,6 +32,8 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IEmailReportingService _emailService;
+    private readonly IConfiguration _configuration;
+    private readonly ITimeLimitedDataProtector _invitationProtector;
     private readonly ILogger<TenantUserManagementService> _logger;
 
     public TenantUserManagementService(
@@ -36,6 +43,8 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
         IEmailReportingService emailService,
+        IConfiguration configuration,
+        IDataProtectionProvider dataProtectionProvider,
         ILogger<TenantUserManagementService> logger)
     {
         _dbConnectionFactory = dbConnectionFactory;
@@ -44,6 +53,10 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
         _userManager = userManager;
         _roleManager = roleManager;
         _emailService = emailService;
+        _configuration = configuration;
+        _invitationProtector = dataProtectionProvider
+            .CreateProtector("ViabilityIQ.TenantInvitation.v1")
+            .ToTimeLimitedDataProtector();
         _logger = logger;
     }
 
@@ -223,7 +236,8 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
                 CreatedAt = DateTime.UtcNow,
                 IsActive = true,
                 MustChangePassword = true,
-                EmailConfirmed = true
+                EmailConfirmed = false,
+                EmailConfirmationRequired = true
             };
 
             var createResult = await _userManager.CreateAsync(user, temporaryPassword);
@@ -260,8 +274,8 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
                                  DefaultBranchId, JoinedDate, Active)
                             OUTPUT INSERTED.TenantMembershipId
                             VALUES
-                                (@TenantId, @UserId, 'Active', 0,
-                                 @BranchId, SYSUTCDATETIME(), 1);
+                                (@TenantId, @UserId, 'Invited', 0,
+                                 @BranchId, SYSUTCDATETIME(), 0);
                             """,
                             new
                             {
@@ -279,10 +293,10 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
                         new CommandDefinition(
                             """
                             UPDATE tblTenantMembership
-                            SET MembershipStatus = 'Active',
+                            SET MembershipStatus = 'Invited',
                                 DefaultBranchId = @BranchId,
                                 JoinedDate = SYSUTCDATETIME(),
-                                Active = 1
+                                Active = 0
                             WHERE TenantMembershipId = @MembershipId
                               AND TenantId = @TenantId;
 
@@ -329,6 +343,7 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
             user,
             temporaryPassword,
             createdAccount,
+            membershipId,
             cancellationToken);
         if (!emailResult.Succeeded)
         {
@@ -346,9 +361,139 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
         return new TenantUserOperationResult(
             true,
             createdAccount
-                ? "User created and temporary sign-in details emailed successfully."
-                : "Existing account added to the tenant and notification emailed successfully.",
+                ? "User created. The user must confirm the email invitation before signing in or accessing this tenant."
+                : "Tenant invitation emailed. The user must confirm the invitation before accessing this tenant.",
             !createdAccount);
+    }
+
+    public async Task<EmailConfirmationResult> AcceptInvitationAsync(
+        long userId,
+        long membershipId,
+        string token,
+        string invitationToken,
+        CancellationToken cancellationToken = default)
+    {
+        var result = new EmailConfirmationResult { UserId = userId };
+        if (userId <= 0 || membershipId <= 0 || string.IsNullOrWhiteSpace(invitationToken))
+        {
+            result.Messages.Add("The invitation link is invalid or incomplete.");
+            return result;
+        }
+
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null || !user.IsActive)
+        {
+            result.Messages.Add("The invited user account could not be found or is inactive.");
+            return result;
+        }
+
+        using var connection = _dbConnectionFactory.CreateConnection();
+        await OpenAsync(connection, cancellationToken);
+        var membership = await connection.QuerySingleOrDefaultAsync<InvitationMembership>(
+            new CommandDefinition(
+                """
+                SELECT TenantMembershipId AS MembershipId,
+                       MembershipStatus,
+                       Active
+                FROM tblTenantMembership
+                WHERE TenantMembershipId = @MembershipId
+                  AND UserId = @UserId;
+                """,
+                new { MembershipId = membershipId, UserId = userId },
+                cancellationToken: cancellationToken));
+
+        if (membership is null)
+        {
+            result.Messages.Add("This tenant invitation could not be found.");
+            return result;
+        }
+
+        if (membership.Active && membership.MembershipStatus == TenantMembershipStatuses.Active)
+        {
+            result.Success = true;
+            result.Email = user.Email ?? string.Empty;
+            result.Messages.Add("This tenant invitation has already been accepted.");
+            return result;
+        }
+
+        if (membership.Active || membership.MembershipStatus != TenantMembershipStatuses.Invited)
+        {
+            result.Messages.Add("This tenant invitation is no longer available.");
+            return result;
+        }
+
+        string protectedInvitation;
+        try
+        {
+            protectedInvitation = _invitationProtector.Unprotect(invitationToken);
+        }
+        catch (CryptographicException)
+        {
+            result.Messages.Add("The tenant invitation link is invalid or expired. Ask the tenant administrator to send a new invitation.");
+            return result;
+        }
+
+        if (!string.Equals(
+                protectedInvitation,
+                $"{userId}:{membershipId}",
+                StringComparison.Ordinal))
+        {
+            result.Messages.Add("This tenant invitation does not match the invited account.");
+            return result;
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                result.Messages.Add("The email confirmation link is incomplete.");
+                return result;
+            }
+
+            var validToken = await _userManager.VerifyUserTokenAsync(
+                user,
+                TokenOptions.DefaultEmailProvider,
+                UserManager<ApplicationUser>.ConfirmEmailTokenPurpose,
+                token);
+            if (!validToken)
+            {
+                result.Messages.Add("The email confirmation link is invalid or expired. Ask the tenant administrator to send a new invitation.");
+                return result;
+            }
+
+            var confirmation = await _userManager.ConfirmEmailAsync(user, token);
+            if (!confirmation.Succeeded)
+            {
+                result.Messages.AddRange(confirmation.Errors.Select(error => error.Description));
+                return result;
+            }
+        }
+
+        var activated = await connection.ExecuteAsync(
+            new CommandDefinition(
+                """
+                UPDATE tblTenantMembership
+                SET MembershipStatus = 'Active',
+                    Active = 1,
+                    JoinedDate = SYSUTCDATETIME()
+                WHERE TenantMembershipId = @MembershipId
+                  AND UserId = @UserId
+                  AND MembershipStatus = 'Invited'
+                  AND Active = 0;
+                """,
+                new { MembershipId = membershipId, UserId = userId },
+                cancellationToken: cancellationToken));
+
+        if (activated != 1)
+        {
+            result.Messages.Add("Your email was confirmed, but tenant access could not be activated. Please contact the tenant administrator.");
+            return result;
+        }
+
+        result.Success = true;
+        result.Email = user.Email ?? string.Empty;
+        result.Messages.Add("Your email is confirmed and the tenant invitation has been accepted. You can now sign in.");
+        return result;
     }
 
     public async Task<TenantUserOperationResult> UpdateMemberAsync(
@@ -430,6 +575,11 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
             return Failed("Select at least one tenant role.");
         if (request.MembershipStatus is not ("Active" or "Suspended" or "Removed"))
             return Failed("The selected membership status is invalid.");
+        if (target.MembershipStatus == TenantMembershipStatuses.Invited
+            && request.MembershipStatus == TenantMembershipStatuses.Active)
+        {
+            return Failed("The invited user must accept the email invitation before the membership can be activated.");
+        }
         if (target.UserId == context.UserId && request.MembershipStatus != "Active")
             return Failed("You cannot suspend or remove your own active membership.");
         if (target.MembershipStatus != "Active"
@@ -569,8 +719,10 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
                         SELECT COUNT(1)
                         FROM tblTenantMembership membership
                         WHERE membership.TenantId = @TenantId
-                          AND membership.Active = 1
-                          AND membership.MembershipStatus = 'Active'
+                          AND (
+                              (membership.Active = 1 AND membership.MembershipStatus = 'Active')
+                              OR membership.MembershipStatus = 'Invited'
+                          )
                     ) AS ActiveMembers
                 FROM tblTenantSubscription subscription
                 WHERE subscription.TenantId = @TenantId
@@ -669,32 +821,55 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
         ApplicationUser user,
         string? temporaryPassword,
         bool createdAccount,
+        long membershipId,
         CancellationToken cancellationToken)
     {
+        var baseUrl = _configuration["EmailSettings:PublicBaseUrl"]?.TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            return new(false, Guid.NewGuid().ToString("N"), "Configuration", "The public application URL is not configured.");
+        }
+
+        var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+        var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+        var invitationToken = _invitationProtector.Protect(
+            $"{user.Id}:{membershipId}",
+            TimeSpan.FromDays(7));
+        var invitationUrl = QueryHelpers.AddQueryString(
+            $"{baseUrl}/identity/confirm-email",
+            new Dictionary<string, string?>
+            {
+                ["userId"] = user.Id.ToString(),
+                ["membershipId"] = membershipId.ToString(),
+                ["code"] = encodedToken,
+                ["invitation"] = invitationToken
+            });
         var displayName = WebUtility.HtmlEncode(
             $"{user.FirstName} {user.LastName}".Trim());
         var tenantName = WebUtility.HtmlEncode(_sessionService.TenantName);
+        var safeInvitationUrl = WebUtility.HtmlEncode(invitationUrl);
         var body = createdAccount
             ? $"""
                <p>Hello {displayName},</p>
                <p>An account has been created for you in <strong>{tenantName}</strong> on ViabilityIQ.</p>
                <p><strong>Username:</strong> {WebUtility.HtmlEncode(user.Email)}<br />
                <strong>Temporary password:</strong> {WebUtility.HtmlEncode(temporaryPassword)}</p>
-               <p>Sign in and change this temporary password immediately. Access to the application remains restricted until the password is changed.</p>
+               <p><a href="{safeInvitationUrl}">Confirm your email and accept the tenant invitation</a></p>
+               <p>You must confirm the invitation before signing in. Change the temporary password after your first sign-in.</p>
                """
             : $"""
                <p>Hello {displayName},</p>
-               <p>Your existing ViabilityIQ account has been added to <strong>{tenantName}</strong>.</p>
-               <p>Use your existing username and password to sign in.</p>
+               <p>You have been invited to join <strong>{tenantName}</strong> on ViabilityIQ.</p>
+               <p><a href="{safeInvitationUrl}">Confirm your email and accept the tenant invitation</a></p>
+               <p>After accepting, use your existing username and password to sign in.</p>
                """;
 
         return await _emailService.SendReportAsync(
             new EmailReportRequest
             {
                 RecipientAddress = user.Email!,
-                SubjectTitle = createdAccount
-                    ? "Your ViabilityIQ account"
-                    : "ViabilityIQ tenant access granted",
+                SubjectTitle = "Confirm your ViabilityIQ tenant invitation",
+                SenderProfile = EmailSenderProfile.Admin,
                 MessageBodyText = body
             },
             cancellationToken);
@@ -763,5 +938,12 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
     {
         public long MembershipId { get; init; }
         public string MembershipStatus { get; init; } = string.Empty;
+    }
+
+    private sealed class InvitationMembership
+    {
+        public long MembershipId { get; init; }
+        public string MembershipStatus { get; init; } = string.Empty;
+        public bool Active { get; init; }
     }
 }

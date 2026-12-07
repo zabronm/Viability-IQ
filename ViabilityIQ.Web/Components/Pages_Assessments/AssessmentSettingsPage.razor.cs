@@ -96,34 +96,34 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
 
         void PopulateDataModels()
         {
-            var model = Model ?? throw new InvalidOperationException(
-                "The assessment must be loaded before populating its settings.");
+            if (Model is null)
+                return;
 
             //============  VATRate model
             vatUpdateModel = new()                 
             {
-                AssessmentId = model.AssessmentId,
-                CaseNumber = model.CaseNumber,
-                BusinessId = model.BusinessId,
-                AssessmentFinishDate = model.AssessmentFinishDate,
-                AssessmentStartDate = model.AssessmentStartDate,
-                VatRate = model.VATRate,
+                AssessmentId = Model.AssessmentId,
+                CaseNumber = Model.CaseNumber,
+                BusinessId = Model.BusinessId,
+                AssessmentFinishDate = Model.AssessmentFinishDate,
+                AssessmentStartDate = Model.AssessmentStartDate,
+                VatRate =  Model.VATRate,
             };
 
             //==========   Opening Balances
             openingBalancesModel = new()
             {
-                AssessmentId = model.AssessmentId,
-                OpeningBalance_Assets = model.OpeningBalance_Assets,
-                OpeningBalance_Bank = model.OpeningBalance_Bank,
-                InterestOnOverDraft = model.InterestOnOverDraft,
-                DepreciationProjectedAmount = model.DepreciationProjectedAmount,
-                OpeningOtherCurrentAssets = model.OpeningOtherCurrentAssets,
-                OpeningOtherCurrentLiabilities = model.OpeningOtherCurrentLiabilities,
-                OpeningShareCapital = model.OpeningShareCapital,
-                OpeningRetainedEarnings = model.OpeningRetainedEarnings,
-                OpeningVatPayable = model.OpeningVatPayable,
-                OpeningVatRefundable = model.OpeningVatRefundable
+                AssessmentId = Model.AssessmentId,
+                OpeningBalance_Assets = Model.OpeningBalance_Assets,
+                OpeningBalance_Bank = Model.OpeningBalance_Bank,
+                InterestOnOverDraft = Model.InterestOnOverDraft,
+                DepreciationProjectedAmount = Model.DepreciationProjectedAmount,
+                OpeningOtherCurrentAssets = Model.OpeningOtherCurrentAssets,
+                OpeningOtherCurrentLiabilities = Model.OpeningOtherCurrentLiabilities,
+                OpeningShareCapital = Model.OpeningShareCapital,
+                OpeningRetainedEarnings = Model.OpeningRetainedEarnings,
+                OpeningVatPayable = Model.OpeningVatPayable,
+                OpeningVatRefundable = Model.OpeningVatRefundable
             };
                      
 
@@ -213,13 +213,16 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                         new CanvasRequest
                         {
                             Title = ActivePanelTitle,
-                            Width = 400,
+                            Width = 500,
                             ComponentType = typeof(AssessmentLoanFormComponent),
                             Parameters = new
                             {
-                                AssessmentLoanId = 0L,                      //INDICATE LONHG INTERGER WHICH PARAMETER EXPECTS ===========>
+                                AssessmentLoanId = selectedId,
                                 AssessmentId = ActiveAssessmentId,
-                                OnSaveComplete = EventCallback.Factory.Create<SaveResult>(this, (result) => RefreshComponentData(result, "LOANS")),
+                                ShowSaveFeedback = true,
+                                OnSaveComplete = EventCallback.Factory.Create<SaveResult>(
+                                    this,
+                                    HandleLoanSaveCompleteAsync)
                             }
                         });
 
@@ -234,27 +237,18 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             //}
         }
 
+        private Task HandleLoanSaveCompleteAsync(SaveResult result)
+        {
+            return RefreshComponentData(result, "LOANS", showFeedback: false);
+        }
+
 
         //============================== REFEESH AFTER UPDATING ANY COMPONENT ============
         //private async Task RefreshComponentData(SaveResult saveResult, string refName = "")
-        private async Task RefreshComponentData(SaveResult saveResult, string refName = "")
+        private async Task RefreshComponentData(SaveResult saveResult, string refName = "", bool showFeedback = true)
         {
             if (saveResult.Success)
             {
-
-                //INVALIDATE CURRENT ASSESSMENT RECORD AND RELOAD FROM DATABASE
-                var dataType = refName switch
-                {
-                    "VAT-UPDATE" => "VAT",
-                    "DEBTORS-CREDITORS" => "ddebtors-creditors",
-                    _ => "assessment"
-                };
-
-                await ProjectionStateManager!.InvalidateDataAsync(
-                                                dataType, 
-                                                ActiveAssessmentId, 
-                                                ActiveAssessmentId);
-
                 if (refName == "OPENING-BALANCES")
                 {
                     try
@@ -276,9 +270,11 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     }
                 }
 
-                _Toast.ShowSuccess(saveResult.Message, sessionService!.AppTitle);
+                if (showFeedback)
+                {
+                    _Toast.ShowSuccess(saveResult.Message, sessionService!.AppTitle);
+                }
 
-                // 1. Logic for specific component refresh
                 if (!string.IsNullOrEmpty(refName))
                 {
                     await ExecuteTargetedRefresh(refName);
@@ -291,11 +287,39 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     await HydrateAssessmentRecordAsync();
                 }
 
-                               
+                var dataType = refName switch
+                {
+                    "VAT-UPDATE" => "VAT",
+                    "DEBTORS-CREDITORS" => "ddebtors-creditors",
+                    "LOANS" => "loans",
+                    _ => "assessment"
+                };
+
+                try
+                {
+                    if (ProjectionStateManager is null)
+                    {
+                        throw new InvalidOperationException("Projection state service is unavailable.");
+                    }
+
+                    await ProjectionStateManager.InvalidateDataAsync(
+                        dataType,
+                        ActiveAssessmentId,
+                        ActiveAssessmentId);
+                }
+                catch (Exception ex)
+                {
+                    _Toast.ShowError(
+                        $"The changes were saved, but dependent projections could not be refreshed: {ex.Message}",
+                        sessionService!.AppTitle);
+                }
             }
             else
             {
-                _Toast.ShowError(saveResult.Message, sessionService!.AppTitle);
+                if (showFeedback)
+                {
+                    _Toast.ShowError(saveResult.Message, sessionService!.AppTitle);
+                }
             }             
         }
 
@@ -318,15 +342,15 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     if (OpeningBalancesRef != null) await OpeningBalancesRef.RefreshAsync();
                     break;
 
+                case "LOANS":
+                    if (AssessmentLoansListRef != null) await AssessmentLoansListRef.RefreshAsync();
+                    break;
+
                 case "DEBTORS-CREDITORS":
                     if (DebtorsCreditorsRef != null) await DebtorsCreditorsRef.RefreshAsync();
                     break;
 
                 case "DIRECTOR-WAGES":
-                    break;
-
-                case "LOANS":
-                    if (AssessmentLoansListRef != null) await AssessmentLoansListRef.RefreshAsync();
                     break;
 
                 default:

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Dtos;
 using ViabilityIQ.Application.Interfaces;
@@ -28,6 +29,7 @@ namespace ViabilityIQ.Web.Components.Pages
         [Inject] private IGenericDataRepository<Assessment> coreAssessmentRepository { get; set; } = default!;
         [Inject] private IAssessmentDataValidationService dataValidationService { get; set; } = default!;
         [Inject] private IAssessmentReadinessService readinessService { get; set; } = default!;
+        [Inject] private ICashflowProjectionService cashflowProjectionService { get; set; } = default!;
         [Inject] private IDashboardDataService DashboardDataService { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
         [Inject] private IAuthenticationService AuthenticationService { get; set; } = default!;
@@ -227,7 +229,7 @@ namespace ViabilityIQ.Web.Components.Pages
                 var dataStatus = await dataValidationService.ValidateAssessmentDataAsync(selectedRecord.AssessmentId);
                 // Set the session with the ACTUAL data status (not hardcoded values)
                 sessionService.SetActiveAssessment(
-                    caseNumber: selectedRecord.CaseNumber ?? string.Empty,
+                    caseNumber: selectedRecord.CaseNumber ?? $"Assessment-{selectedRecord.AssessmentId}",
                     assessmentId: selectedRecord.AssessmentId,
                     businessId: selectedRecord.BusinessId,
                     businessName: selectedRecord.BusinessName ?? string.Empty,
@@ -389,6 +391,11 @@ namespace ViabilityIQ.Web.Components.Pages
 
             foreach (var item in assessments)
             {
+                if (item.StatusId is AssessmentLifecycleStatus.Completed or AssessmentLifecycleStatus.Archived)
+                {
+                    continue;
+                }
+
                 try
                 {
                     var readiness = await readinessService.EvaluateAsync(item.AssessmentId);
@@ -554,6 +561,13 @@ namespace ViabilityIQ.Web.Components.Pages
                 assessment.ReopenedBy = sessionService?.UserId;
                 assessment.CompletedDate = null;
                 assessment.CompletedBy = null;
+                assessment.CompletedProjectionSnapshotJson = null;
+            }
+            if (completing)
+            {
+                var projection = await cashflowProjectionService.CalculateAsync(assessmentId);
+                projection.IsFrozenSnapshot = true;
+                assessment.CompletedProjectionSnapshotJson = JsonSerializer.Serialize(projection);
             }
             await coreAssessmentRepository.SaveAsync(assessment);
         }

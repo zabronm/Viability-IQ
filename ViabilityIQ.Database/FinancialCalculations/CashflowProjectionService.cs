@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Shared.DataModels;
 using ViabilityIQ.Shared.FinancialModels;
+using ViabilityIQ.Shared.SharedModels;
 
 namespace ViabilityIQ.Application.FinancialCalculations;
 
@@ -74,6 +76,23 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 throw new InvalidOperationException($"Assessment {assessmentId} is inactive.");
             }
 
+            if (assessment.StatusId == AssessmentLifecycleStatus.Completed
+                && !string.IsNullOrWhiteSpace(assessment.CompletedProjectionSnapshotJson))
+            {
+                var snapshot = JsonSerializer.Deserialize<CashflowProjectionResult>(
+                    assessment.CompletedProjectionSnapshotJson)
+                    ?? throw new InvalidOperationException(
+                        $"Completed assessment {assessmentId} has an unreadable projection snapshot.");
+                if (snapshot.AssessmentId != assessmentId)
+                {
+                    throw new InvalidOperationException(
+                        $"Completed assessment {assessmentId} has a projection snapshot for another assessment.");
+                }
+
+                snapshot.IsFrozenSnapshot = true;
+                return snapshot;
+            }
+
             var categoriesTask = _categories.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
             var assumptionsTask = _assumptions.GetAllAsync(x =>
@@ -135,7 +154,7 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 month => month,
                 month => assetMovements.Sum(movement => movement.GetDepreciation(month)));
 
-            return CashflowProjectionCalculator.Calculate(new CashflowCalculationInput(
+            var projection = CashflowProjectionCalculator.Calculate(new CashflowCalculationInput(
                 assessment,
                 (await categoriesTask).ToList(),
                 (await assumptionsTask)
@@ -154,6 +173,9 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 assetMovements,
                 depreciation,
                 await accountsTask));
+            projection.IsLegacyCompletedProjection =
+                assessment.StatusId == AssessmentLifecycleStatus.Completed;
+            return projection;
         }
         catch (Exception exception)
         {
