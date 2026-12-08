@@ -29,6 +29,7 @@ namespace ViabilityIQ.Web.Components.Pages
         [Inject] private IGenericDataRepository<Assessment> coreAssessmentRepository { get; set; } = default!;
         [Inject] private IAssessmentDataValidationService dataValidationService { get; set; } = default!;
         [Inject] private IAssessmentReadinessService readinessService { get; set; } = default!;
+        [Inject] private IAssessmentVersionService assessmentVersionService { get; set; } = default!;
         [Inject] private ICashflowProjectionService cashflowProjectionService { get; set; } = default!;
         [Inject] private IDashboardDataService DashboardDataService { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
@@ -545,16 +546,17 @@ namespace ViabilityIQ.Web.Components.Pages
             bool completing = false,
             bool reopening = false)
         {
+            if (completing)
+            {
+                await assessmentVersionService.CompleteAndCaptureAsync(assessmentId);
+                return;
+            }
+
             var assessment = await coreAssessmentRepository.GetByIdAsync(assessmentId)
                 ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
             assessment.StatusId = statusId;
             assessment.ModifiedDate = DateTime.UtcNow;
             assessment.ModifiedBy = sessionService?.UserId ?? assessment.ModifiedBy;
-            if (completing)
-            {
-                assessment.CompletedDate = assessment.ModifiedDate;
-                assessment.CompletedBy = sessionService?.UserId;
-            }
             if (reopening)
             {
                 assessment.ReopenedDate = assessment.ModifiedDate;

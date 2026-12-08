@@ -67,10 +67,22 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
 
     public async Task<CashflowProjectionResult> CalculateAsync(long assessmentId)
     {
+        if (assessmentId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(assessmentId));
+        }
+
+        var assessment = await _assessments.GetByIdAsync(assessmentId)
+            ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
+        return await CalculateAsync(assessment);
+    }
+
+    public async Task<CashflowProjectionResult> CalculateAsync(Assessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        var assessmentId = assessment.AssessmentId;
         try
         {
-            var assessment = await _assessments.GetByIdAsync(assessmentId)
-                ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
             if (!assessment.Active)
             {
                 throw new InvalidOperationException($"Assessment {assessmentId} is inactive.");
@@ -108,7 +120,7 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 x.AssessmentId == assessmentId && x.Active);
             var expensesTask = _expenses.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
-            var vatTask = _vatProjection.CalculateAsync(assessmentId);
+            var vatTask = _vatProjection.CalculateAsync(assessment);
             var loansTask = _loans.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
             var repaymentsTask = _repayments.GetAllAsync(x =>
@@ -117,7 +129,7 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 x.AssessmentId == assessmentId && x.Active);
             var assetsTask = _assets.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
-            var accountsTask = _accounts.CalculateAsync(assessmentId);
+            var accountsTask = _accounts.CalculateAsync(assessment);
 
             await Task.WhenAll(
                 categoriesTask,

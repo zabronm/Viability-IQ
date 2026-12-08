@@ -6,7 +6,7 @@ The repository is the source of truth. Verify paths, schema, and behavior agains
 
 ## 1. System at a glance
 
-ViabilityIQ is a .NET 8 web application built primarily as a Blazor Interactive Server application. It uses ASP.NET Core Identity for authentication, SQL Server for persistence, Dapper for most operational data access, and Entity Framework Core for Identity/application database migrations. Financial calculations are assembled by application services and performed by calculation services/engines.
+ViabilityIQ is a .NET 10 web application built primarily as a Blazor Interactive Server application. It uses ASP.NET Core Identity for authentication, SQL Server for persistence, Dapper for most operational data access, and Entity Framework Core for Identity/application database migrations. Financial calculations are assembled by application services and performed by calculation services/engines.
 
 ```mermaid
 flowchart TD
@@ -42,7 +42,7 @@ flowchart TD
 | `GitHubCopilot_Trials` | Packaged or trial deliverables. These are not the main application source projects. Do not copy source files from a package into a component folder without checking for an existing component with the same class/namespace. |
 | `ViabilityIQ.LeadsAPI` | A repository-level API project that is not currently listed as a project in `ViabilityIQ.sln`; check its project file and deployment use before treating it as part of the main application build. |
 
-The solution targets .NET 8. There is no dedicated automated test project listed in the solution at the time this manual was written.
+The solution targets .NET 10. There is no dedicated automated test project listed in the solution at the time this manual was written.
 
 ## 3. Application startup and request pipeline
 
@@ -154,6 +154,50 @@ Assessment case references are prepared and finalized by `OperationalReferenceSe
 The sequence is allocated per site/branch and calendar year, with SQL Server transaction locking to avoid concurrent duplicate numbers. The business code is included in the rendered reference, but the sequence key is not per business. Keep the numbering allocation, unique constraints/schema, and any resequencing migration aligned when changing this behavior.
 
 Assessments also persist `AssessmentModeId`, `ManufacturingInputMethodId`, `CountryCode`, `CurrencyCode`, and `CultureName`. Mode is selected at registration and is immutable on update so existing input values are not silently reinterpreted. Supported modes are Trading (1), Service (2), legacy Manufacturing Simplified (3), and Manufacturing (4). New Manufacturing assessments default to Monthly Estimates (`ManufacturingInputMethodId = 1`); BOM-based (2) and job-based (3) methods are documented as planned but are not selectable or accepted by persistence yet. Existing mode-3 assessments remain on their original simplified projection and must not be migrated to mode 4 without a reviewed conversion. `AssessmentLocaleOptions` derives the supported English locale/country/currency presets from .NET culture data. Use `DisplayUtility.FormatCurrency`, `FormatNumber`, and `FormatDate` for assessment displays, passing the active session's currency and culture; current assessment-aware formatting includes stock, assets, working capital, loans, core dashboards, and the assumptions report. The interface language remains English. Currency is a display designation only; no foreign-exchange conversion is performed.
+
+### Assessment version history: design and functional specification
+
+Assessment version history preserves explicit checkpoints and completion-time records without overwriting prior versions. It is not a restore mechanism and does not backfill historical records for completions made before the version-history schema and code are deployed.
+
+#### Functional behavior
+
+| Action | Required behavior |
+|---|---|
+| View history | The `/assessment/history/{AssessmentId}` page loads versions only after `ITenantAuthorizationService` confirms read access to that assessment. Each row shows its number, name, capture type, creator ID, timestamp, and optional summary. |
+| Create checkpoint | An authorized writer may save a named checkpoint for Draft, In Progress, or Ready for Review assessments. Names are trimmed, required, and limited to 120 characters; summaries are optional and limited to 1,000 characters. Completed and Archived assessments are rejected by the service even if a caller bypasses the UI. A checkpoint does not change lifecycle status. |
+| Complete assessment | The existing readiness evaluation and confirmation remain prerequisites. The service rechecks that the database status is Ready for Review, captures the completion version, writes the completed projection snapshot, updates completion metadata/status, and records the activity log entry in one transaction. |
+| Re-open and re-complete | Re-opening continues to clear the live `CompletedProjectionSnapshotJson`; it does not delete version rows. A later completion receives the next version number and creates another completion record. |
+| Compare | The caller supplies two different version IDs and the assessment ID. Both records must belong to that assessment and tenant. The page shows summary projection metrics and all 12 months of revenue, profit before tax, closing bank, and loan balance. The present UI does not render input-field diffs. |
+| Restore | Not implemented. No service operation or UI action replaces live assessment inputs from a historical version. Treat saved snapshots as read-only. |
+
+#### Components and data contract
+
+| Component | Responsibility |
+|---|---|
+| `ViabilityIQ.Shared\FinancialModels\AssessmentVersionModels.cs` | History row and comparison result models shared by the service and UI. |
+| `ViabilityIQ.Database\Interfaces\IAssessmentVersionService.cs` | Contract for history retrieval, checkpoint creation, comparison, and atomic completion capture. |
+| `ViabilityIQ.Infrastructure\Repositories\AssessmentVersionService.cs` | Tenant authorization, SQL reads/writes, snapshot assembly, version numbering, lifecycle update, comparison and activity logging. |
+| `ViabilityIQ.Web\Components\Pages_Assessments\AssessmentHistoryPage.razor[.cs]` | Version list, checkpoint form and two-version comparison UI. |
+| `ViabilityIQ.Web\Components\Layout\MainLayout_Assessment.razor` | Assessment-sidebar entry to the history page. |
+| `ViabilityIQ.Web\Components\Pages\AssessmentsPage.razor.cs` | Calls version capture after lifecycle readiness and confirmation checks; re-open continues through the existing lifecycle save path. |
+
+`dbo.tblAssessmentVersions` stores `TenantId`, `AssessmentId`, a per-assessment `VersionNumber`, version name/summary, `CaptureType` (`Checkpoint` or `Completion`), `SnapshotSchemaVersion`, input JSON, projection JSON, creation timestamp and creator ID. SQL constraints require positive version numbers, valid capture types and JSON payloads; a unique constraint prevents duplicate `(AssessmentId, VersionNumber)` pairs. The tenant/assessment/version index supports history reads. The application filters all direct history/compare queries by both assessment and tenant and validates both selected version IDs before comparison.
+
+`InputSnapshotJson` is a versioned JSON envelope (`SchemaVersion`, `CapturedAtUtc`, and entity collections) containing the assessment plus sales categories, projection assumptions, sales, stock, manufacturing materials/balances, expenses, loans/repayments, assets/movements, working-capital profiles/schedules/details, VAT transactions, director wages, cashbook, income statements, and asset depreciation. The projection JSON stores the `CashflowProjectionResult`, including summary metrics and monthly values used by the comparison page. The comparison currently compares projection results; preserving input JSON does not mean the UI exposes input diffs.
+
+Treat the payload shape as a persisted API. Preserve compatibility when changing it; increment `SnapshotSchemaVersion` for an incompatible payload change and update deserialization/compatibility handling before deploying code that reads the new shape. Do not silently rewrite old rows or derive old versions from current live data.
+
+#### Transaction and concurrency requirements
+
+`CreateVersionAsync` authorizes before opening its SQL transaction, then uses a serializable transaction and locks the assessment row with `UPDLOCK, HOLDLOCK`. The locked `Assessment` instance is passed through `ICashflowProjectionService`, `IAssessmentVatProjectionService`, and `IAccountsProjectionService` overloads that accept the model, avoiding a second read of that locked row on another connection. Keep those overloads and the child-write locking policy aligned; reintroducing a generic assessment read while holding the update lock can block the same completion transaction.
+
+Version allocation (`MAX(VersionNumber) + 1`), version insert, completed assessment update and `tblActivityLog` insert share the transaction. Completion updates are conditional on the status still being Ready for Review; a concurrent state change must fail and roll back the version and audit row rather than leave a partially completed assessment. Do not move the log write or lifecycle update outside this transaction. Checkpoint creation uses the same locking and atomic version-plus-audit flow but does not update assessment status.
+
+The application exposes no update/delete operation for version rows. Database-level immutability is not enforced by a trigger in this release; deployments that require tamper-proof retention should additionally restrict the application database principal's update/delete permissions on `dbo.tblAssessmentVersions` and define an approved retention policy.
+
+#### Schema deployment
+
+Apply `ViabilityIQ.Modules\Database_Sql\2026-12-07_AssessmentVersionHistory.sql` to the target database before deploying the version-history application code. The idempotent script verifies `dbo.tblAssessments`, adds `CompletedProjectionSnapshotJson nvarchar(max)` if absent, creates `dbo.tblAssessmentVersions` and its indexes/constraints. It is a manual SQL deployment script; EF startup migrations do not execute it. Back up the database, run it against a disposable/restored database first, and verify the resulting column, table, constraints and index before application rollout.
 
 ## 8. Financial calculations and projections
 

@@ -51,6 +51,13 @@ public sealed class AccountsProjectionService : IAccountsProjectionService
 
         var assessment = await _assessmentRepository.GetByIdAsync(assessmentId)
             ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
+        return await CalculateAsync(assessment);
+    }
+
+    public async Task<AccountsProjectionResult> CalculateAsync(Assessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        var assessmentId = assessment.AssessmentId;
         if (!Enum.IsDefined(typeof(AssessmentMode), assessment.AssessmentModeId))
             throw new InvalidOperationException($"Assessment mode {assessment.AssessmentModeId} is invalid.");
         var mode = (AssessmentMode)assessment.AssessmentModeId;

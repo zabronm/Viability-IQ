@@ -1,0 +1,227 @@
+@page "/assessment/history/{AssessmentId:long}"
+@layout MainLayout_Assessment
+@namespace ViabilityIQ.Web.Components.Pages_Assessments
+
+<div class="assessment-history container-fluid px-2">
+    <header class="history-hero">
+        <div>
+            <span>Assessment governance</span>
+            <h1>Version history &amp; comparison</h1>
+            <p>Review saved assessment snapshots and compare their projected outcomes.</p>
+        </div>
+        @if (Assessment is not null)
+        {
+            <div class="history-case">
+                <small>Assessment</small>
+                <strong>@Assessment.CaseNumber</strong>
+            </div>
+        }
+    </header>
+
+    @if (IsLoading)
+    {
+        <div class="history-card text-muted">
+            <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading assessment history…
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="alert alert-danger" role="alert">@ErrorMessage</div>
+    }
+    else
+    {
+        <div class="history-grid">
+            <section class="history-card">
+                <div class="history-card-heading">
+                    <div>
+                        <span class="history-eyebrow">Saved record</span>
+                        <h2>Assessment versions</h2>
+                    </div>
+                    <span class="history-count">@Versions.Count version(s)</span>
+                </div>
+
+                @if (Versions.Count == 0)
+                {
+                    <p class="history-empty">No versions have been saved yet. Create a checkpoint to preserve the current inputs and projection.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle history-table">
+                            <thead>
+                                <tr>
+                                    <th>Version</th>
+                                    <th>Type</th>
+                                    <th>Created</th>
+                                    <th>Summary</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var version in Versions)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>V@version.VersionNumber · @version.VersionName</strong>
+                                            <small class="d-block text-muted">Created by user @version.CreatedBy</small>
+                                        </td>
+                                        <td><span class="badge @(version.CaptureType == "Completion" ? "text-bg-success" : "text-bg-primary")">@version.CaptureType</span></td>
+                                        <td>@version.CreatedDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(version.ChangeSummary) ? "—" : version.ChangeSummary)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            @if (Assessment is not null && Assessment.StatusId != AssessmentLifecycleStatus.Completed
+                && Assessment.StatusId != AssessmentLifecycleStatus.Archived)
+            {
+                <section class="history-card">
+                    <div class="history-card-heading">
+                        <div>
+                            <span class="history-eyebrow">Preserve current work</span>
+                            <h2>Create a checkpoint</h2>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label" for="versionName">Version name</label>
+                            <input id="versionName" class="form-control" maxlength="120"
+                                   @bind="VersionName" placeholder="e.g. Revised sales assumptions" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="changeSummary">Change summary <span class="text-muted">(optional)</span></label>
+                            <textarea id="changeSummary" class="form-control" rows="2" maxlength="1000"
+                                      @bind="ChangeSummary" placeholder="Describe what changed or why this checkpoint matters."></textarea>
+                        </div>
+                        <div class="col-12 d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-primary" @onclick="CreateCheckpointAsync" disabled="@IsSaving">
+                                @if (IsSaving)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                }
+                                <i class="bi bi-bookmark-plus me-1"></i>Save checkpoint
+                            </button>
+                            @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+                            {
+                                <span class="text-success small" role="status">@SuccessMessage</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(FormErrorMessage))
+                        {
+                            <div class="col-12"><div class="alert alert-danger py-2 mb-0" role="alert">@FormErrorMessage</div></div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        @if (Versions.Count >= 2)
+        {
+            <section class="history-card mt-3">
+                <div class="history-card-heading">
+                    <div>
+                        <span class="history-eyebrow">Compare projections</span>
+                        <h2>Version comparison</h2>
+                    </div>
+                </div>
+                <div class="comparison-controls">
+                    <label>
+                        Baseline version
+                        <select class="form-select" @bind="BaselineVersionId">
+                            @foreach (var version in Versions)
+                            {
+                                <option value="@version.AssessmentVersionId">V@version.VersionNumber · @version.VersionName</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Compare with
+                        <select class="form-select" @bind="ComparisonVersionId">
+                            @foreach (var version in Versions)
+                            {
+                                <option value="@version.AssessmentVersionId">V@version.VersionNumber · @version.VersionName</option>
+                            }
+                        </select>
+                    </label>
+                    <button class="btn btn-outline-primary" type="button" @onclick="CompareAsync"
+                            disabled="@IsComparing">
+                        @if (IsComparing)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                        }
+                        <i class="bi bi-arrows-angle-expand me-1"></i>Compare
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(ComparisonError))
+                {
+                    <div class="alert alert-warning mt-3 mb-0" role="alert">@ComparisonError</div>
+                }
+                else if (Comparison is not null)
+                {
+                    <div class="comparison-caption">
+                        Comparing <strong>V@Comparison.Baseline.VersionNumber · @Comparison.Baseline.VersionName</strong>
+                        with <strong>V@Comparison.Comparison.VersionNumber · @Comparison.Comparison.VersionName</strong>
+                    </div>
+                    <h3 class="history-subheading">Summary metrics</h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle comparison-table">
+                            <thead>
+                                <tr><th>Metric</th><th>Baseline</th><th>Compared</th><th>Change</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var metric in Comparison.SummaryMetrics)
+                                {
+                                    <tr>
+                                        <th scope="row">@metric.Name</th>
+                                        <td>@metric.BaselineValue.ToString("N2")</td>
+                                        <td>@metric.ComparisonValue.ToString("N2")</td>
+                                        <td class="@ChangeClass(metric.Change)">@metric.Change.ToString("+#,##0.00;-#,##0.00;0.00")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="history-subheading mt-3">12-month projection</h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>Month</th>
+                                    <th>Revenue · baseline</th>
+                                    <th>Revenue · compared</th>
+                                    <th>Profit before tax · baseline</th>
+                                    <th>Profit before tax · compared</th>
+                                    <th>Closing bank · baseline</th>
+                                    <th>Closing bank · compared</th>
+                                    <th>Loan balance · baseline</th>
+                                    <th>Loan balance · compared</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var month in Comparison.MonthlyMetrics)
+                                {
+                                    <tr>
+                                        <th scope="row">M@month.MonthNumber</th>
+                                        <td>@month.BaselineRevenue.ToString("N2")</td>
+                                        <td>@month.ComparisonRevenue.ToString("N2")</td>
+                                        <td>@month.BaselineProfitBeforeTax.ToString("N2")</td>
+                                        <td>@month.ComparisonProfitBeforeTax.ToString("N2")</td>
+                                        <td>@month.BaselineClosingBank.ToString("N2")</td>
+                                        <td>@month.ComparisonClosingBank.ToString("N2")</td>
+                                        <td>@month.BaselineClosingLoanBalance.ToString("N2")</td>
+                                        <td>@month.ComparisonClosingLoanBalance.ToString("N2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        }
+    }
+</div>
