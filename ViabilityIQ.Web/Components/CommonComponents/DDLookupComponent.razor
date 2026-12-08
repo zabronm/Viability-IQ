@@ -1,16 +1,15 @@
 ﻿@using Microsoft.AspNetCore.Components.Forms
-@using System.Diagnostics.CodeAnalysis
+@using System.Linq.Expressions
 @using ViabilityIQ.Application.Interfaces
 @using ViabilityIQ.Shared.SharedModels
-@inherits InputBase<long>
 
 @inject IDDLookupService LookupService
 
 <div class="form-group lookup-dropdown-group">
     <select @key="_hasLoaded"
             id="@InputId"
-            class="form-select form-select-sm @CssClass @SelectedStyleClass"
-            value="@CurrentValueAsString"
+            class="form-select form-select-sm @FieldClass @SelectedStyleClass"
+            value="@Value"
             @onchange="HandleChange"
             disabled="@(IsDisabled || _isLoading || Readonly)">
 
@@ -56,8 +55,14 @@
     private string? _loadedFilterField;
     private object? _loadedFilterValue;
     private readonly string _generatedInputId = $"ddlookup-{Guid.NewGuid():N}";
+    private FieldIdentifier _fieldIdentifier;
+
+    [CascadingParameter] private EditContext? EditContext { get; set; }
 
     [Parameter] public DDLookupEnums SourceKey { get; set; }
+    [Parameter] public long Value { get; set; }
+    [Parameter] public EventCallback<long> ValueChanged { get; set; }
+    [Parameter] public Expression<Func<long>>? ValueExpression { get; set; }
 
     // Dynamic Filter Parameters
     [Parameter] public string? FilterField { get; set; }
@@ -71,12 +76,26 @@
     [Parameter] public string? Id { get; set; }
 
     private string InputId => string.IsNullOrWhiteSpace(Id) ? _generatedInputId : Id;
+    private string FieldClass => EditContext is not null
+        && ValueExpression is not null
+        && EditContext.GetValidationMessages(_fieldIdentifier).Any()
+            ? "is-invalid"
+            : "";
+
     private string SelectedStyleClass => StyleOption switch
     {
         "bold" => "dd-bold",
         "light" => "dd-light",
         _ => "dd-normal"
     };
+
+    protected override void OnParametersSet()
+    {
+        if (EditContext is not null && ValueExpression is not null)
+        {
+            _fieldIdentifier = FieldIdentifier.Create(ValueExpression);
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -111,24 +130,16 @@
         }
     }
 
-    private void HandleChange(ChangeEventArgs e)
+    private async Task HandleChange(ChangeEventArgs e)
     {
-        CurrentValueAsString = e.Value?.ToString();
-    }
-
-    protected override bool TryParseValueFromString(
-        string? value,
-        out long result,
-        [NotNullWhen(false)] out string? validationErrorMessage)
-    {
-        if (long.TryParse(value, out result))
+        if (long.TryParse(e.Value?.ToString(), out var value))
         {
-            validationErrorMessage = null;
-            return true;
-        }
+            await ValueChanged.InvokeAsync(value);
 
-        result = 0;
-        validationErrorMessage = $"The {FieldIdentifier.FieldName} field is invalid.";
-        return false;
+            if (EditContext is not null && ValueExpression is not null)
+            {
+                EditContext.NotifyFieldChanged(_fieldIdentifier);
+            }
+        }
     }
 }

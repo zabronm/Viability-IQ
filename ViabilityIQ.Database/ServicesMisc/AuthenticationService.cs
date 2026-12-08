@@ -3,20 +3,25 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Dtos;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Application.Interfaces.IdentityInterfaces;
 using ViabilityIQ.Shared.DataModels.SecurityDataModels;
+using ViabilityIQ.Shared.SharedModels;
 
 
 namespace ViabilityIQ.Application.ServicesMisc
@@ -37,6 +42,8 @@ namespace ViabilityIQ.Application.ServicesMisc
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IUserRepository _userRepository;  // ✅ Dapper-based repository      
         private readonly ITenantService _tenantService;
+        private readonly IEmailReportingService _emailReportingService;
+        private readonly IConfiguration _configuration;
 
         #endregion
 
@@ -54,7 +61,9 @@ namespace ViabilityIQ.Application.ServicesMisc
             HttpClient httpClient,
             IHttpContextAccessor httpContextAccessor,
             IUserRepository userRepository,
-            ITenantService tenantService)
+            ITenantService tenantService,
+            IEmailReportingService emailReportingService,
+            IConfiguration configuration)
         {
             _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
             _signInManager = signInManager ?? throw new ArgumentNullException(nameof(signInManager));
@@ -65,6 +74,8 @@ namespace ViabilityIQ.Application.ServicesMisc
             _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
             _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));  // ✅ Inject the repository
             _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
+            _emailReportingService = emailReportingService ?? throw new ArgumentNullException(nameof(emailReportingService));
+            _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         }
 
         #endregion
@@ -96,6 +107,23 @@ namespace ViabilityIQ.Application.ServicesMisc
                 var existingUser = await _userManager.FindByEmailAsync(request.Email);
                 if (existingUser != null)
                 {
+                    if (!existingUser.EmailConfirmed)
+                    {
+                        var resent = await SendEmailConfirmationAsync(existingUser);
+                        if (resent.Succeeded)
+                        {
+                            result.Success = true;
+                            result.UserId = existingUser.Id;
+                            result.Email = existingUser.Email ?? string.Empty;
+                            result.FirstName = existingUser.FirstName ?? string.Empty;
+                            result.Messages.Add("A new email confirmation link has been sent. Confirm your email before signing in.");
+                            return result;
+                        }
+
+                        result.Messages.Add("This account exists but is not confirmed, and the confirmation email could not be sent. Please try again later or contact support.");
+                        return result;
+                    }
+
                     result.Success = false;
                     result.Messages.Add("Email is already registered");
                     _logger.LogWarning("Registration failed: Email already exists: {Email}", request.Email);
@@ -119,7 +147,9 @@ namespace ViabilityIQ.Application.ServicesMisc
                     ProvinceId = request.ProvinceId,
                     BranchId = request.BranchId > 0 ? request.BranchId : null,
                     CreatedAt = DateTime.UtcNow,
-                    IsActive = true
+                    IsActive = true,
+                    EmailConfirmed = false,
+                    EmailConfirmationRequired = true
                 };
 
                 // Create user with password
@@ -204,12 +234,21 @@ namespace ViabilityIQ.Application.ServicesMisc
                 result.UserId = user.Id;  // ✅ Direct assignment (user.Id is long)
                 result.TenantId = tenantResult.TenantId;
                 result.Email = user.Email ?? string.Empty;
-                result.FirstName = user.FirstName;
-                result.Messages.Add("Registration successful. Please log in.");
+                result.FirstName = user.FirstName ?? string.Empty;
+                var confirmationDelivery = await SendEmailConfirmationAsync(user);
+                if (!confirmationDelivery.Succeeded)
+                {
+                    result.Success = false;
+                    result.Messages.Add("Your workspace was created, but the confirmation email could not be delivered. Submit the registration form again with the same email address to retry, or contact support.");
+                    return result;
+                }
+
+                result.Messages.Add("Your workspace has been created. Confirm your email address before signing in.");
 
                 _logger.LogInformation("Registration successful for email: {Email}", request.Email);
                 return result;
             }
+
             catch (Exception ex)
             {
                 result.Success = false;
@@ -217,6 +256,42 @@ namespace ViabilityIQ.Application.ServicesMisc
                 _logger.LogError(ex, "Exception during registration for email: {Email}", request?.Email);
                 return result;
             }
+        }
+
+        private async Task<EmailDeliveryResult> SendEmailConfirmationAsync(ApplicationUser user)
+        {
+            var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+            var baseUrl = _configuration["EmailSettings:PublicBaseUrl"]?.TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                _logger.LogError("EmailSettings:PublicBaseUrl is not configured; confirmation email was not sent.");
+                return new(false, Guid.NewGuid().ToString("N"), "Configuration", "The public application URL is not configured.");
+            }
+
+            var confirmationUrl = QueryHelpers.AddQueryString(
+                $"{baseUrl}/identity/confirm-email",
+                new Dictionary<string, string?>
+                {
+                    ["userId"] = user.Id.ToString(),
+                    ["code"] = encodedToken
+                });
+            var name = WebUtility.HtmlEncode($"{user.FirstName} {user.LastName}".Trim());
+            var safeUrl = WebUtility.HtmlEncode(confirmationUrl);
+
+            return await _emailReportingService.SendReportAsync(
+                new EmailReportRequest
+                {
+                    RecipientAddress = user.Email ?? string.Empty,
+                    SubjectTitle = "Confirm your ViabilityIQ email address",
+                    SenderProfile = EmailSenderProfile.Admin,
+                    MessageBodyText = $"""
+                        <p>Hello {name},</p>
+                        <p>Please confirm your email address to activate your ViabilityIQ account.</p>
+                        <p><a href="{safeUrl}">Confirm email address</a></p>
+                        <p>If you did not create this account, you can ignore this message.</p>
+                        """
+                });
         }
 
         #endregion
@@ -385,7 +460,7 @@ namespace ViabilityIQ.Application.ServicesMisc
                     result.Success = true;
                     result.UserId = user.Id;
                     result.Email = user.Email ?? string.Empty;
-                    result.FirstName = user.FirstName;
+                    result.FirstName = user.FirstName ?? string.Empty;
                     result.Messages.Add("Login successful");
 
                     _logger.LogInformation("✓✓✓ Login and authentication successful for email: {Email}", request.Email);
@@ -472,7 +547,7 @@ namespace ViabilityIQ.Application.ServicesMisc
         {
             try
             {
-                if (user.Identity?.IsAuthenticated != true)
+                if (user?.Identity?.IsAuthenticated != true)
                 {
                     _logger.LogDebug("GetCurrentUserAsync: User is not authenticated");
                     return null;
@@ -546,7 +621,7 @@ namespace ViabilityIQ.Application.ServicesMisc
         /// <param name="user">The user principal</param>
         /// <param name="role">The role to check</param>
         /// <returns>True if user has the role, false otherwise</returns>
-        public async Task<bool> HasRoleAsync(ClaimsPrincipal? user, string role)
+        public async Task<bool> HasRoleAsync(ClaimsPrincipal user, string role)
         {
             try
             {
@@ -647,7 +722,7 @@ namespace ViabilityIQ.Application.ServicesMisc
             catch (Exception ex)
             {
                 _logger.LogError(ex, "GetUserByEmailDapperAsync: Error getting user by email: {Email}", email);
-                return null;
+                throw new InvalidOperationException("Unable to retrieve the user by email.", ex);
             }
         }
 
@@ -684,7 +759,7 @@ namespace ViabilityIQ.Application.ServicesMisc
             catch (Exception ex)
             {
                 _logger.LogError(ex, "GetUserByIdDapperAsync: Error getting user by ID: {UserId}", userId);
-                return null;
+                throw new InvalidOperationException($"Unable to retrieve the user with ID {userId}.", ex);
             }
         }
 

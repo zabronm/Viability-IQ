@@ -1,0 +1,121 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using ViabilityIQ.Shared.DataModels
+@using ViabilityIQ.Shared.SharedModels
+@using ViabilityIQ.Web.Components.CommonComponents
+
+<div class="viq-form-shell">
+    @if (isProcessing)
+    {
+        <div class="viq-form-busy" role="status" aria-live="polite">
+            <div class="viq-form-busy-card">
+                <span class="viq-form-spinner" aria-hidden="true"></span>
+                <div><strong>Saving client and business</strong><span>Please wait while both records are saved.</span></div>
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(formError))
+    {
+        <div class="alert alert-danger" role="alert">@formError</div>
+    }
+
+    <EditForm Model="clientModel" OnValidSubmit="SaveAsync" class="viq-data-form">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="viq-form-validation-summary" />
+
+        <section class="viq-form-section">
+            <div class="viq-form-section-heading">
+                <span><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+                <div><h3>Client details</h3><p>Create the client record that owns this business.</p></div>
+            </div>
+            <div class="viq-form-grid viq-form-grid-2">
+                <div class="viq-form-field viq-form-span-2">
+                    <label for="combinedClientName">Full name <span class="viq-required">*</span></label>
+                    <InputText id="combinedClientName" class="viq-form-control" @bind-Value="clientModel.FullName" />
+                    <ValidationMessage For="@(() => clientModel.FullName)" class="viq-form-validation" />
+                </div>
+                <div class="viq-form-field">
+                    <label for="combinedClientType">Client type <span class="viq-required">*</span></label>
+                    <DDLookupComponent SourceKey="DDLookupEnums.ClientTypes" @bind-Value="clientModel.ClientTypeId" />
+                </div>
+                <div class="viq-form-field">
+                    <label for="combinedClientId">ID / passport number <span class="viq-required">*</span></label>
+                    <InputText id="combinedClientId" class="viq-form-control" @bind-Value="clientModel.IDNumber" />
+                    <ValidationMessage For="@(() => clientModel.IDNumber)" class="viq-form-validation" />
+                </div>
+                <div class="viq-form-field">
+                    <label for="combinedClientMobile">Mobile</label>
+                    <InputText id="combinedClientMobile" class="viq-form-control" @bind-Value="clientModel.Mobile" />
+                </div>
+                <div class="viq-form-field">
+                    <label for="combinedClientEmail">Email</label>
+                    <InputText id="combinedClientEmail" class="viq-form-control" type="email" @bind-Value="clientModel.Email" />
+                </div>
+                <div class="viq-form-field viq-form-span-2">
+                    <label for="combinedClientAddress">Address</label>
+                    <InputText id="combinedClientAddress" class="viq-form-control" @bind-Value="clientModel.Address_Street" />
+                </div>
+            </div>
+        </section>
+
+        <section class="viq-form-section">
+            <div class="viq-form-section-heading">
+                <span><i class="bi bi-buildings" aria-hidden="true"></i></span>
+                <div><h3>First business</h3><p>This business will be linked to the client above.</p></div>
+            </div>
+            <div class="viq-form-grid viq-form-grid-2">
+                <div class="viq-form-field viq-form-span-2">
+                    <label for="combinedBusinessName">Business name <span class="viq-required">*</span></label>
+                    <InputText id="combinedBusinessName" class="viq-form-control" @bind-Value="businessModel.BusinessName" />
+                </div>
+                <div class="viq-form-field viq-form-span-2">
+                    <label for="combinedBusinessSector">Business sector <span class="viq-required">*</span></label>
+                    <DDLookupComponent SourceKey="DDLookupEnums.Sectors" @bind-Value="businessModel.BusinessSectorId" />
+                </div>
+                <div class="viq-form-field viq-form-span-2">
+                    <label for="combinedBusinessRegistration">Registration number</label>
+                    <InputText id="combinedBusinessRegistration" class="viq-form-control" @bind-Value="businessModel.CKNumber" />
+                </div>
+                <div class="viq-form-field">
+                    <label for="combinedBusinessMobile">Business mobile</label>
+                    <InputText id="combinedBusinessMobile" class="viq-form-control" @bind-Value="businessModel.Mobile" />
+                </div>
+                <div class="viq-form-field">
+                    <label for="combinedBusinessEmail">Business email</label>
+                    <InputText id="combinedBusinessEmail" class="viq-form-control" type="email" @bind-Value="businessModel.Email" />
+                </div>
+                <div class="viq-form-field viq-form-span-2">
+                    <label for="combinedBusinessAddress">Business address</label>
+                    <InputText id="combinedBusinessAddress" class="viq-form-control" @bind-Value="businessModel.Street_Address" />
+                </div>
+                <div class="viq-form-field">
+                    <label class="viq-toggle-card" for="combinedBusinessRegistered">
+                        <span><strong>Registered business</strong></span>
+                        <InputCheckbox id="combinedBusinessRegistered" class="viq-switch" @bind-Value="businessModel.IsRegistered" />
+                    </label>
+                </div>
+                <div class="viq-form-field">
+                    <label class="viq-toggle-card" for="combinedBusinessVat">
+                        <span><strong>VAT registered</strong></span>
+                        <InputCheckbox id="combinedBusinessVat" class="viq-switch" @bind-Value="businessModel.IsVATRegistered" />
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <footer class="viq-form-actions">
+            <button type="submit" class="viq-button viq-button-primary" disabled="@isProcessing">
+                @if (isProcessing)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span>Saving...</span>
+                }
+                else
+                {
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <span>Register client and business</span>
+                }
+            </button>
+        </footer>
+    </EditForm>
+</div>

@@ -1,0 +1,97 @@
+@page "/identity/confirm-email"
+@using Microsoft.AspNetCore.WebUtilities
+@using ViabilityIQ.Application.Interfaces
+@using ViabilityIQ.Application.Interfaces.IdentityInterfaces
+
+@layout MainLayout_Blank
+
+<PageTitle>Confirm your ViabilityIQ email</PageTitle>
+
+<div class="container py-5">
+    <div class="card mx-auto shadow-sm" style="max-width: 560px;">
+        <div class="card-body p-4 text-center">
+            <h1 class="h4 mb-3">Email confirmation</h1>
+            @if (isProcessing)
+            {
+                <p role="status">Confirming your email...</p>
+            }
+            else
+            {
+                <p class="@(confirmed ? "text-success" : "text-danger")" role="status">@message</p>
+                @if (confirmed)
+                {
+                    <a class="btn btn-primary mt-2" href="/login">Continue to sign in</a>
+                }
+                else
+                {
+                    <a class="btn btn-outline-primary mt-2" href="/login">Back to sign in</a>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] private IPasswordService PasswordService { get; set; } = default!;
+    [Inject] private ITenantUserManagementService TenantUserManagementService { get; set; } = default!;
+    [Inject] private ILogger<ConfirmEmail> Logger { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "userId")]
+    public long? UserId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "membershipId")]
+    public long? MembershipId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "code")]
+    public string? Code { get; set; }
+
+    [SupplyParameterFromQuery(Name = "invitation")]
+    public string? InvitationToken { get; set; }
+
+    private bool isProcessing = true;
+    private bool confirmationStarted;
+    private bool confirmed;
+    private string message = "The confirmation link is invalid or incomplete.";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (confirmationStarted)
+            return;
+
+        confirmationStarted = true;
+        if (UserId is not > 0 || string.IsNullOrWhiteSpace(Code))
+        {
+            isProcessing = false;
+            return;
+        }
+
+        try
+        {
+            var token = System.Text.Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(Code));
+            var result = MembershipId is > 0
+                ? await TenantUserManagementService.AcceptInvitationAsync(
+                    UserId.Value,
+                    MembershipId.Value,
+                    token,
+                    InvitationToken ?? string.Empty)
+                : await PasswordService.ConfirmEmailAsync(UserId.Value, token);
+
+            confirmed = result.Success;
+            message = result.Messages.FirstOrDefault()
+                ?? (confirmed ? "Your email has been confirmed." : "Your email could not be confirmed.");
+        }
+        catch (FormatException exception)
+        {
+            Logger.LogWarning(exception, "Email confirmation link contained an invalid token encoding.");
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Email confirmation failed for user {UserId}.", UserId);
+            message = "We could not confirm your email right now. Please try again later or contact support.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

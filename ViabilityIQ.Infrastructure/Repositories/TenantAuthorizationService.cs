@@ -2,6 +2,7 @@ using Dapper;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Infrastructure.DbFactory;
 using ViabilityIQ.Shared.DataModels.SecurityDataModels;
+using ViabilityIQ.Shared.SharedModels;
 
 namespace ViabilityIQ.Infrastructure.Repositories;
 
@@ -79,7 +80,7 @@ public sealed class TenantAuthorizationService : ITenantAuthorizationService
 
         using var connection = _dbConnectionFactory.CreateConnection();
         var sql = $"""
-            SELECT COUNT_BIG(1)
+            SELECT assessment.StatusId
             FROM tblAssessments assessment
             WHERE assessment.AssessmentId = @AssessmentId
               AND assessment.TenantId = @TenantId
@@ -100,7 +101,7 @@ public sealed class TenantAuthorizationService : ITenantAuthorizationService
                   )
               );
             """;
-        var count = await connection.ExecuteScalarAsync<long>(
+        var statusId = await connection.QuerySingleOrDefaultAsync<long?>(
             new CommandDefinition(
                 sql,
                 new
@@ -113,10 +114,17 @@ public sealed class TenantAuthorizationService : ITenantAuthorizationService
                     CanAccessScoped = canAccessScoped
                 },
                 cancellationToken: cancellationToken));
-        if (count == 0)
+        if (!statusId.HasValue)
         {
             throw new UnauthorizedAccessException(
                 "The selected assessment is outside your authorised scope.");
+        }
+
+        if (access != TenantRecordAccess.Read
+            && statusId.Value == AssessmentLifecycleStatus.Completed)
+        {
+            throw new InvalidOperationException(
+                "Completed assessments are read-only. Re-open the assessment before changing its data.");
         }
     }
 

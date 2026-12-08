@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Dtos;
 using ViabilityIQ.Application.Interfaces;
@@ -29,6 +30,7 @@ namespace ViabilityIQ.Web.Components.Pages
         [Inject] private IAssessmentDataValidationService dataValidationService { get; set; } = default!;
         [Inject] private IAssessmentReadinessService readinessService { get; set; } = default!;
         [Inject] private IAssessmentVersionService assessmentVersionService { get; set; } = default!;
+        [Inject] private ICashflowProjectionService cashflowProjectionService { get; set; } = default!;
         [Inject] private IDashboardDataService DashboardDataService { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
         [Inject] private IAuthenticationService AuthenticationService { get; set; } = default!;
@@ -562,6 +564,12 @@ namespace ViabilityIQ.Web.Components.Pages
                 assessment.CompletedDate = null;
                 assessment.CompletedBy = null;
                 assessment.CompletedProjectionSnapshotJson = null;
+            }
+            if (completing)
+            {
+                var projection = await cashflowProjectionService.CalculateAsync(assessmentId);
+                projection.IsFrozenSnapshot = true;
+                assessment.CompletedProjectionSnapshotJson = JsonSerializer.Serialize(projection);
             }
             await coreAssessmentRepository.SaveAsync(assessment);
         }
