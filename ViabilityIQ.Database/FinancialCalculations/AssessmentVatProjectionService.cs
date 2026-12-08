@@ -50,10 +50,17 @@ public sealed class AssessmentVatProjectionService : IAssessmentVatProjectionSer
             throw new ArgumentOutOfRangeException(nameof(assessmentId));
         }
 
+        var assessment = await _assessmentRepository.GetByIdAsync(assessmentId)
+            ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
+        return await CalculateAsync(assessment);
+    }
+
+    public async Task<IReadOnlyList<MonthlyVatProjection>> CalculateAsync(Assessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        var assessmentId = assessment.AssessmentId;
         try
         {
-            var assessment = await _assessmentRepository.GetByIdAsync(assessmentId)
-                ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
             if (!Enum.IsDefined(typeof(AssessmentMode), assessment.AssessmentModeId))
                 throw new InvalidOperationException($"Assessment mode {assessment.AssessmentModeId} is invalid.");
             var mode = (AssessmentMode)assessment.AssessmentModeId;

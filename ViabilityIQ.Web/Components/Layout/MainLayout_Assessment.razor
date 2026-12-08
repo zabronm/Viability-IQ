@@ -156,6 +156,11 @@
                           title="@(HasReportsData ? "Client report generation verified" : "Reports ungenerated")"></span> *@
                 </NavLink>
 
+                <NavLink class="fa-nav-item" href="@AssessmentHistoryUrl">
+                    <div class="nav-icon-avatar-round"><i class="bi bi-clock-history"></i></div>
+                    <span class="footer-main-text-sm">Version History</span>
+                </NavLink>
+
                 @* <div class="fa-nav-heading" style="border-top: solid 0.6px #bcbcbc; border-bottom: solid 0.6px #bcbcbc;">Assessment Config</div> *@
 
                 <NavLink class="fa-nav-item" href="@SensitivityUrl" style="border-top: solid 0.5px #cdcdcd;">
@@ -416,6 +421,11 @@
     private string ReportsUrl =>
                     SessionService.AssessmentId is long assessmentId && assessmentId > 0
                         ? $"/assessment/reports/{assessmentId}"
+                        : "/assessment/assesment-error";
+
+    private string AssessmentHistoryUrl =>
+                    SessionService.AssessmentId is long assessmentId && assessmentId > 0
+                        ? $"/assessment/history/{assessmentId}"
                         : "/assessment/assesment-error";
 
     //=========== Sensitivity Analysis Page ====================

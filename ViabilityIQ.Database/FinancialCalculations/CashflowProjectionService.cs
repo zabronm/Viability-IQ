@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using ViabilityIQ.Application.Interfaces;
 using ViabilityIQ.Shared.DataModels;
 using ViabilityIQ.Shared.FinancialModels;
+using ViabilityIQ.Shared.SharedModels;
 
 namespace ViabilityIQ.Application.FinancialCalculations;
 
@@ -65,13 +67,42 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
 
     public async Task<CashflowProjectionResult> CalculateAsync(long assessmentId)
     {
+        if (assessmentId <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(assessmentId));
+        }
+
+        var assessment = await _assessments.GetByIdAsync(assessmentId)
+            ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
+        return await CalculateAsync(assessment);
+    }
+
+    public async Task<CashflowProjectionResult> CalculateAsync(Assessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        var assessmentId = assessment.AssessmentId;
         try
         {
-            var assessment = await _assessments.GetByIdAsync(assessmentId)
-                ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
             if (!assessment.Active)
             {
                 throw new InvalidOperationException($"Assessment {assessmentId} is inactive.");
+            }
+
+            if (assessment.StatusId == AssessmentLifecycleStatus.Completed
+                && !string.IsNullOrWhiteSpace(assessment.CompletedProjectionSnapshotJson))
+            {
+                var snapshot = JsonSerializer.Deserialize<CashflowProjectionResult>(
+                    assessment.CompletedProjectionSnapshotJson)
+                    ?? throw new InvalidOperationException(
+                        $"Completed assessment {assessmentId} has an unreadable projection snapshot.");
+                if (snapshot.AssessmentId != assessmentId)
+                {
+                    throw new InvalidOperationException(
+                        $"Completed assessment {assessmentId} has a projection snapshot for another assessment.");
+                }
+
+                snapshot.IsFrozenSnapshot = true;
+                return snapshot;
             }
 
             var categoriesTask = _categories.GetAllAsync(x =>
@@ -89,7 +120,7 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 x.AssessmentId == assessmentId && x.Active);
             var expensesTask = _expenses.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
-            var vatTask = _vatProjection.CalculateAsync(assessmentId);
+            var vatTask = _vatProjection.CalculateAsync(assessment);
             var loansTask = _loans.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
             var repaymentsTask = _repayments.GetAllAsync(x =>
@@ -98,7 +129,7 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 x.AssessmentId == assessmentId && x.Active);
             var assetsTask = _assets.GetAllAsync(x =>
                 x.AssessmentId == assessmentId && x.Active);
-            var accountsTask = _accounts.CalculateAsync(assessmentId);
+            var accountsTask = _accounts.CalculateAsync(assessment);
 
             await Task.WhenAll(
                 categoriesTask,
@@ -135,7 +166,7 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 month => month,
                 month => assetMovements.Sum(movement => movement.GetDepreciation(month)));
 
-            return CashflowProjectionCalculator.Calculate(new CashflowCalculationInput(
+            var projection = CashflowProjectionCalculator.Calculate(new CashflowCalculationInput(
                 assessment,
                 (await categoriesTask).ToList(),
                 (await assumptionsTask)
@@ -154,6 +185,9 @@ public sealed class CashflowProjectionService : ICashflowProjectionService
                 assetMovements,
                 depreciation,
                 await accountsTask));
+            projection.IsLegacyCompletedProjection =
+                assessment.StatusId == AssessmentLifecycleStatus.Completed;
+            return projection;
         }
         catch (Exception exception)
         {

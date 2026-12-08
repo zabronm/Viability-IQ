@@ -28,6 +28,7 @@ namespace ViabilityIQ.Web.Components.Pages
         [Inject] private IGenericDataRepository<Assessment> coreAssessmentRepository { get; set; } = default!;
         [Inject] private IAssessmentDataValidationService dataValidationService { get; set; } = default!;
         [Inject] private IAssessmentReadinessService readinessService { get; set; } = default!;
+        [Inject] private IAssessmentVersionService assessmentVersionService { get; set; } = default!;
         [Inject] private IDashboardDataService DashboardDataService { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
         [Inject] private IAuthenticationService AuthenticationService { get; set; } = default!;
@@ -227,7 +228,7 @@ namespace ViabilityIQ.Web.Components.Pages
                 var dataStatus = await dataValidationService.ValidateAssessmentDataAsync(selectedRecord.AssessmentId);
                 // Set the session with the ACTUAL data status (not hardcoded values)
                 sessionService.SetActiveAssessment(
-                    caseNumber: selectedRecord.CaseNumber ?? string.Empty,
+                    caseNumber: selectedRecord.CaseNumber ?? $"Assessment-{selectedRecord.AssessmentId}",
                     assessmentId: selectedRecord.AssessmentId,
                     businessId: selectedRecord.BusinessId,
                     businessName: selectedRecord.BusinessName ?? string.Empty,
@@ -389,6 +390,11 @@ namespace ViabilityIQ.Web.Components.Pages
 
             foreach (var item in assessments)
             {
+                if (item.StatusId is AssessmentLifecycleStatus.Completed or AssessmentLifecycleStatus.Archived)
+                {
+                    continue;
+                }
+
                 try
                 {
                     var readiness = await readinessService.EvaluateAsync(item.AssessmentId);
@@ -538,22 +544,24 @@ namespace ViabilityIQ.Web.Components.Pages
             bool completing = false,
             bool reopening = false)
         {
+            if (completing)
+            {
+                await assessmentVersionService.CompleteAndCaptureAsync(assessmentId);
+                return;
+            }
+
             var assessment = await coreAssessmentRepository.GetByIdAsync(assessmentId)
                 ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
             assessment.StatusId = statusId;
             assessment.ModifiedDate = DateTime.UtcNow;
             assessment.ModifiedBy = sessionService?.UserId ?? assessment.ModifiedBy;
-            if (completing)
-            {
-                assessment.CompletedDate = assessment.ModifiedDate;
-                assessment.CompletedBy = sessionService?.UserId;
-            }
             if (reopening)
             {
                 assessment.ReopenedDate = assessment.ModifiedDate;
                 assessment.ReopenedBy = sessionService?.UserId;
                 assessment.CompletedDate = null;
                 assessment.CompletedBy = null;
+                assessment.CompletedProjectionSnapshotJson = null;
             }
             await coreAssessmentRepository.SaveAsync(assessment);
         }
