@@ -1,0 +1,229 @@
+@using Microsoft.AspNetCore.Components.Forms
+@namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
+
+<div class="master-data-import">
+    @if (IsLoadingLookups)
+    {
+        <div class="master-import-notice info" role="status">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Loading current master data…
+        </div>
+    }
+
+    <div class="master-import-intro">
+        <div class="master-import-intro-icon"><i class="bi bi-database-down"></i></div>
+        <div>
+            <h2>Import master data</h2>
+            <p>Upload a CSV or Excel workbook, map its columns, review validation results, then import. You can choose to skip invalid rows and retain valid records.</p>
+        </div>
+    </div>
+
+    <section class="master-import-card">
+        <div class="master-import-form-grid">
+            <div>
+                <label class="form-label" for="masterImportType">Data to import</label>
+                <select id="masterImportType"
+                        class="form-select"
+                        value="@SelectedType"
+                        @onchange="OnTypeChanged"
+                        disabled="@(IsLoadingLookups || IsSaving)">
+                    @foreach (var template in Templates)
+                    {
+                        <option value="@template.Type">@template.Label</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="masterImportFile">CSV or Excel workbook (.xlsx)</label>
+                <InputFile id="masterImportFile"
+                           accept=".csv,.xlsx"
+                           OnChange="HandleFileSelectedAsync"
+                           disabled="@(IsReadingFile || IsSaving || IsLoadingLookups || IsRefreshRequired)" />
+                <small class="form-text">Maximum file size: 10 MB; maximum data rows: 10,000.</small>
+            </div>
+        </div>
+
+        <div class="master-import-template-list">
+            <div class="master-import-template-heading">
+                <div>
+                    <h3>CSV templates</h3>
+                    <p>Download any template without changing the import selection.</p>
+                </div>
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i>
+            </div>
+            <div class="master-import-template-grid">
+                @foreach (var template in Templates)
+                {
+                    <a class="master-import-template" href="@template.Url" download>
+                        <span><i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>@template.Label</span>
+                        <i class="bi bi-download" aria-hidden="true"></i>
+                    </a>
+                }
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(FileName))
+        {
+            <div class="master-import-file" role="status">
+                <i class="bi bi-file-earmark-check" aria-hidden="true"></i>
+                <span><strong>@FileName</strong> — @ImportTable?.Rows.Count.ToString("N0") row(s)</span>
+            </div>
+        }
+
+        @if (ImportTable is not null)
+        {
+            <section class="master-import-mapping">
+                <h3>Map file columns</h3>
+                <p>Match each master-data field to its source column. Required fields must be mapped.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle master-import-preview-table">
+                        <thead><tr><th>Master-data field</th><th>File column</th><th>Required</th></tr></thead>
+                        <tbody>
+                            @foreach (var field in Fields)
+                            {
+                                <tr>
+                                    <th scope="row">@field.Label</th>
+                                    <td>
+                                        <select class="form-select form-select-sm"
+                                                value="@GetSelectedColumn(field.Name)"
+                                                @onchange="args => SetColumnMapping(field.Name, args)">
+                                            <option value="">Not mapped</option>
+                                            @foreach (var header in ImportTable.Headers)
+                                            {
+                                                <option value="@header">@header</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>@(field.Required ? "Yes" : "No")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <label class="master-import-skip-option">
+                <input type="checkbox" @bind="SkipInvalidRows" />
+                <span>Skip invalid rows and import valid records</span>
+            </label>
+        }
+
+        @if (IsReadingFile)
+        {
+            <div class="master-import-notice info" role="status">Reading file…</div>
+        }
+
+        <div class="master-import-actions">
+            @if (!IsRefreshRequired)
+            {
+                <button type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        @onclick="BuildPreview"
+                        disabled="@(ImportTable is null || IsValidating || IsSaving || IsLoadingLookups)">
+                    @if (IsValidating)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    }
+                    Validate and preview
+                </button>
+            }
+            else
+            {
+                <button type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        @onclick="ReloadMasterDataAsync"
+                        disabled="@(IsLoadingLookups || IsSaving)">
+                    Reload current master data
+                </button>
+            }
+            @if (IsPreviewReady)
+            {
+                <button type="button"
+                        class="btn btn-success btn-sm"
+                        @onclick="ImportAsync"
+                        disabled="@(!CanImport)">
+                    @if (IsSaving)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    }
+                    Import @PreparedRecords.Count record(s)
+                </button>
+            }
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="master-import-notice danger" role="alert">@ErrorMessage</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(StatusMessage))
+    {
+        <div class="master-import-notice success" role="status">@StatusMessage</div>
+    }
+
+    @if (IsPreviewReady)
+    {
+        <section class="master-import-card master-import-review">
+            <div class="master-import-review-summary">
+                <div><strong>@PreparedRecords.Count</strong><span>ready to import</span></div>
+                <div><strong>@SkippedDuplicates.Count</strong><span>duplicate rows skipped</span></div>
+                <div><strong>@ImportIssues.Count</strong><span>validation errors</span></div>
+            </div>
+
+            @if (ImportIssues.Count > 0)
+            {
+                <div class="master-import-notice danger">
+                    @if (SkipInvalidRows)
+                    {
+                        <strong>Invalid rows will be skipped.</strong>
+                        <span>Valid records can still be imported.</span>
+                    }
+                    else
+                    {
+                        <strong>Import blocked.</strong>
+                        <span>Fix the listed errors or choose to skip invalid rows.</span>
+                    }
+                </div>
+                <ul class="master-import-issues">
+                    @foreach (var issue in ImportIssues)
+                    {
+                        <li>Row @issue.RowNumber: @issue.Message</li>
+                    }
+                </ul>
+            }
+
+            @if (SkippedDuplicates.Count > 0)
+            {
+                <details class="master-import-details">
+                    <summary>Skipped duplicate rows (@SkippedDuplicates.Count)</summary>
+                    <ul>
+                        @foreach (var duplicate in SkippedDuplicates)
+                        {
+                            <li>Row @duplicate.RowNumber: @duplicate.Message</li>
+                        }
+                    </ul>
+                </details>
+            }
+
+            @if (PreparedRecords.Count > 0)
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle master-import-preview-table">
+                        <thead>
+                            <tr><th>Row</th><th>New record</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var record in PreparedRecords.Take(MaximumPreviewRows))
+                            {
+                                <tr><td>@record.RowNumber</td><td>@record.Name</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (PreparedRecords.Count > MaximumPreviewRows)
+                {
+                    <small class="form-text">Showing the first @MaximumPreviewRows rows; all @PreparedRecords.Count records will be imported.</small>
+                }
+            }
+        </section>
+    }
+</div>

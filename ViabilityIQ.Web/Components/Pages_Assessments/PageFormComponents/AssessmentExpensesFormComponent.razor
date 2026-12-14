@@ -33,8 +33,29 @@
                     </div>
                     <div class="viq-form-field">
                         <label>Expense item</label>
-                        <DDLookupComponent SourceKey="DDLookupEnums.ExpenseItems"
-                                           @bind-Value="FormModel.ExpenseItemId" />
+                        @if (IsCustomExpenseItem)
+                        {
+                            <input id="customExpenseItemName" class="viq-form-control" maxlength="255"
+                                   @bind="FormModel.ExpenseItemName"
+                                   placeholder="Enter an expense item for this assessment" />
+                            <small>This item is saved only to this assessment, not to the tenant preset list.</small>
+                        }
+                        else
+                        {
+                            <DDLookupComponent SourceKey="DDLookupEnums.ExpenseItems"
+                                               @bind-Value="ExpenseItemLookupId" />
+                        }
+                    </div>
+                    <div class="viq-form-field viq-form-span-2">
+                        <label class="viq-toggle-card" for="customExpenseItemSwitch">
+                            <span>
+                                <strong>Use an assessment-specific item</strong>
+                                <small>Choose this if the expense is not in the tenant's preset list.</small>
+                            </span>
+                            <input id="customExpenseItemSwitch" type="checkbox" class="viq-switch"
+                                   checked="@IsCustomExpenseItem"
+                                   @onchange="OnCustomExpenseItemChanged" />
+                        </label>
                     </div>
                     <div class="viq-form-field viq-form-span-2">
                         <label for="expenseDescription">Expense name / description (optional)</label>
@@ -131,6 +152,7 @@
                             <label for="@($"expenseProjectionMonth{index + 1}")">Month @(index + 1)</label>
                             <InputDecimal2 id="@($"expenseProjectionMonth{index + 1}")"
                                            class="viq-form-control"
+                                           UpdateOnInput="true"
                                            step="0.01"
                                            @bind-Value="MonthlyValues[index]" />
                         </div>

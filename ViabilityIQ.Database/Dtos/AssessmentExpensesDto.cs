@@ -19,7 +19,7 @@ namespace ViabilityIQ.Shared.DataModels
         public decimal ProductCategoryId { get; set; }
         public long ExpenseTypeId { get; set; }
         public string? ExpenseTypeName { get; set; }
-        public long ExpenseItemId { get; set; }
+        public long? ExpenseItemId { get; set; }
         public string? ExpenseItemName { get; set; }
         public bool blSendToCashBook { get; set; }
         public bool blPercentageOfSalesUsed { get; set; } 

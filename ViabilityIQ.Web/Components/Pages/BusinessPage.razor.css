@@ -1,0 +1,12 @@
+.businesses-grid ::deep .zdt-shell {
+    font-size: .88rem !important;
+}
+
+.businesses-grid ::deep .zdt-table {
+    font-size: .88rem;
+}
+
+.businesses-grid ::deep .zdt-cell {
+    height: 2.7rem;
+    font-size: .86rem;
+}

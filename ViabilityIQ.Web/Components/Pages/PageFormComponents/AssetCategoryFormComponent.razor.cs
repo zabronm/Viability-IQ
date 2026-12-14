@@ -63,6 +63,8 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                         CreatedBy = sessionService?.UserId ?? 0,
                         Active = true,
                         IsCurrentAsset = false,
+                        IsDepreciable = true,
+                        DefaultDepreciationRate = 0m,
                         DisplayOrder = 0
                     };
                 }
@@ -253,6 +255,18 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
             if (category.DisplayOrder < 0)
             {
                 validationErrors[nameof(category.DisplayOrder)] = "Display Order must be 0 or greater";
+                isValid = false;
+            }
+
+            if (category.DefaultDepreciationRate is < 0m or > 100m)
+            {
+                validationErrors[nameof(category.DefaultDepreciationRate)] = "Default depreciation rate must be between 0 and 100%.";
+                isValid = false;
+            }
+
+            if (category.DefaultUsefulLifeYears is <= 0)
+            {
+                validationErrors[nameof(category.DefaultUsefulLifeYears)] = "Default useful life must be greater than zero.";
                 isValid = false;
             }
 

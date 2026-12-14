@@ -55,14 +55,14 @@
             <div class="px-0 my-3 asset-summary-toolbar">
                 <div class="row g-2 align-items-center">
                     <div class="col-md-6 d-flex gap-2">
-                        <button class="zdt-add-button" @onclick="AddAsset">
+                        <button class="btn btn-success  text-xs shadow-sm" @onclick="AddAsset">
                             <i class="bi bi-plus-circle me-1"></i>
                             Add Asset
                         </button>
                     </div>
 
                     <div class="col-md-6 d-flex justify-content-end align-items-center gap-2">
-                        <button class="btn btn-outline-success zdt-button-outline "
+                        <button class="btn btn-outline-success btn-sm text-xs shadow-sm"
                                 disabled="@IsPrinting"
                                 @onclick="PrintPageAsync">
                             <i class="bi bi-printer me-1"></i>
@@ -93,9 +93,6 @@
                             </th>
                             <th class="text-start text-uppercase px-2 text-xxs sortable-header" @onclick='() => SortTable("Category")'>
                                 Category <i class="@GetSortIcon("Category") ms-1"></i>
-                            </th>
-                            <th class="text-start text-uppercase px-2 text-xxs sortable-header" @onclick='() => SortTable("Type")'>
-                                Type <i class="@GetSortIcon("Type") ms-1"></i>
                             </th>
                             <th class="text-center text-uppercase text-xxs">Existing?</th>
                             <th class="text-end text-uppercase text-xxs sortable-header" @onclick='() => SortTable("OpeningValue")'>
@@ -139,17 +136,16 @@
                                         </button>
                                     </td>
                                     <td class="px-2 text-black text-xs">@(item.AssetCategoryName ?? "N/A")</td>
-                                    <td class="px-2 text-black text-xs">@(item.AssetTypeName ?? "N/A")</td>
                                     <td class="text-center asset-summary-actions-cell">
                                         <span class="badge @(item.PreExisting ? "bg-success text-white" : "bg-info text-dark") text-xxs fw-normal px-1 shadow-sm">
                                             @(item.PreExisting ? "True" : "False")
                                         </span>
                                     </td>
-                                    <td class="text-end font-monospace text-secondary">@item.OpeningNetBookValue.ToString("N0")</td>
-                                    <td class="text-end font-monospace text-success">@item.TotalAdditions.ToString("N0")</td>
-                                    <td class="text-end font-monospace text-danger">@item.TotalDisposals.ToString("N0")</td>
-                                    <td class="text-end font-monospace text-muted">@item.TotalDepreciation.ToString("N0")</td>
-                                    <td class="text-end font-monospace fw-bold text-dark">@item.ClosingNetBookValue.ToString("N0")</td>
+                                    <td class="text-end font-monospace text-secondary">@item.OpeningNetBookValue.ToString("N2")</td>
+                                    <td class="text-end font-monospace text-success">@item.TotalAdditions.ToString("N2")</td>
+                                    <td class="text-end font-monospace text-danger">@item.TotalDisposals.ToString("N2")</td>
+                                    <td class="text-end font-monospace text-muted">@item.TotalDepreciation.ToString("N2")</td>
+                                    <td class="text-end font-monospace fw-bold text-dark">@item.ClosingNetBookValue.ToString("N2")</td>
                                     <td class="text-center">
                                         <span class="badge text-xxs fw-normal @GetAssetStatusBadgeClass(item) shadow-sm">
                                             @GetAssetStatusText(item)
@@ -167,11 +163,11 @@
 
                             <tr class="asset-summary-total-row">
                                 <td colspan="4" class="ps-3 text-uppercase text-xxs fw-bold">Grand Total:</td>
-                                <td class="text-end font-monospace text-dark">@TotalGrossValue.ToString("N0")</td>
-                                <td class="text-end font-monospace text-success">@TotalAdditions.ToString("N0")</td>
-                                <td class="text-end font-monospace text-danger">@TotalDisposals.ToString("N0")</td>
-                                <td class="text-end font-monospace text-dark">@TotalDepreciationExpense.ToString("N0")</td>
-                                <td class="text-end font-monospace text-dark">@TotalNetValue.ToString("N0")</td>
+                                <td class="text-end font-monospace text-dark">@TotalGrossValue.ToString("N2")</td>
+                                <td class="text-end font-monospace text-success">@TotalAdditions.ToString("N2")</td>
+                                <td class="text-end font-monospace text-danger">@TotalDisposals.ToString("N2")</td>
+                                <td class="text-end font-monospace text-dark">@TotalDepreciationExpense.ToString("N2")</td>
+                                <td class="text-end font-monospace text-dark">@TotalNetValue.ToString("N2")</td>
                                 <td colspan="2"></td>
                             </tr>
                         }

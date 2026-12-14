@@ -235,8 +235,7 @@ namespace ViabilityIQ.Application.FinancialCalculations
                     var projection = new AssetProjectionDto
                     {
                         AssessmentAssetId = asset.AssessmentAssetId,
-                        AssetName = asset.AssetName,
-                        AssetTypeId = asset.AssetTypeId,
+                        AssetName = asset.AssetName ?? string.Empty,
                         OpeningBalanceValue = asset.OpeningBalanceValue,
                         DepreciationRate = asset.DepreciationRate,
                         AcquisitionStartMonth = asset.AcquisitionStartMonth,
@@ -311,7 +310,7 @@ namespace ViabilityIQ.Application.FinancialCalculations
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error loading movements for asset {AssetId}", assessmentAssetId);
-                return null;
+                throw;
             }
         }
 
@@ -355,12 +354,11 @@ namespace ViabilityIQ.Application.FinancialCalculations
     public class AssetProjectionDto
     {
         public long AssessmentAssetId { get; set; }
-        public string? AssetName { get; set; }
-        public long AssetTypeId { get; set; }
+        public string AssetName { get; set; } = string.Empty;
         public decimal OpeningBalanceValue { get; set; }
         public decimal DepreciationRate { get; set; }
         public int AcquisitionStartMonth { get; set; }
-        public Dictionary<int, decimal>? MonthlyGrossValue { get; set; }
+        public Dictionary<int, decimal> MonthlyGrossValue { get; set; } = new();
         public Dictionary<int, decimal> MonthlyDepreciation { get; set; } = new();
         public bool HasMovements { get; set; }
     }

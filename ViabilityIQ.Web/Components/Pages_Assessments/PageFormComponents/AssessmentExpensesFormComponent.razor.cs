@@ -17,6 +17,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         [Inject] private ISessionService sessionService { get; set; } = default!;
         [Inject] private ZabOffCanvasService? zabCanvasService { get; set; }
         [Inject] private IGenericDataRepository<AssessmentExpenses> DataRepository { get; set; } = default!;
+        [Inject] private IGenericDataRepository<ExpenseItems> ExpenseItemsRepository { get; set; } = default!;
         [Inject] private IProjectionStateManager? projectionStateManager { get; set; }
         [Inject] private ILogger<AssessmentExpensesFormComponent>? Logger { get; set; }
 
@@ -34,6 +35,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         private decimal[] MonthlyValues { get; set; } = new decimal[12];
         private decimal BulkAnnualValueTarget { get; set; }
         private bool IsSubmitting { get; set; } = false;
+        private bool IsCustomExpenseItem { get; set; }
         private bool HasInitializedContext { get; set; }
         private long InitializedExpenseId { get; set; }
         private long InitializedAssessmentId { get; set; }
@@ -53,6 +55,15 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                 : "Classify direct production costs as cost of goods sold.";
         private bool IsMonthlyEstimateManufacturingMode =>
             sessionService.AssessmentModeId == (int)AssessmentMode.Manufacturing;
+        private long ExpenseItemLookupId
+        {
+            get => FormModel.ExpenseItemId ?? 0;
+            set
+            {
+                FormModel.ExpenseItemId = value > 0 ? value : null;
+                FormModel.ExpenseItemName = null;
+            }
+        }
 
         #endregion
 
@@ -75,6 +86,8 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
 
             if (ExpenseContext != null && ExpenseContext.AssessmentExpenseId > 0)
             {
+                IsCustomExpenseItem = ExpenseContext.ExpenseItemId is null
+                    && !string.IsNullOrWhiteSpace(ExpenseContext.ExpenseItemName);
                 // Clone existing record
                 FormModel = new AssessmentExpenses
                 {
@@ -83,6 +96,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     Description = ExpenseContext.Description,
                     ExpenseTypeId = ExpenseContext.ExpenseTypeId,
                     ExpenseItemId = ExpenseContext.ExpenseItemId,
+                    ExpenseItemName = ExpenseContext.ExpenseItemName,
                     IsDirectorWages = ExpenseContext.IsDirectorWages,
                     IsDirectProductionCost = ExpenseContext.IsDirectProductionCost,
                     blSendToCashBook = ExpenseContext.blSendToCashBook,
@@ -107,8 +121,22 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
             }
             else
             {
+                IsCustomExpenseItem = false;
                 FormModel = new() { AssessmentId = assessmentId };
                 MonthlyValues = new decimal[12];
+            }
+        }
+
+        private void OnCustomExpenseItemChanged(ChangeEventArgs args)
+        {
+            IsCustomExpenseItem = args.Value is bool enabled && enabled;
+            if (IsCustomExpenseItem)
+            {
+                FormModel.ExpenseItemId = null;
+            }
+            else
+            {
+                FormModel.ExpenseItemName = null;
             }
         }
 
@@ -148,6 +176,39 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                 IsSubmitting = true;
                 var isNewRecord = FormModel.AssessmentExpenseId == 0;
                 FormModel.MonthlyValues = MonthlyValues;
+                if (IsCustomExpenseItem)
+                {
+                    var customName = FormModel.ExpenseItemName?.Trim();
+                    if (string.IsNullOrWhiteSpace(customName) || customName.Length > 255)
+                    {
+                        await zabCanvasService!.PublishResultAsync(
+                            new SaveResult { Success = false, Message = "Enter an expense item name of 1 to 255 characters." });
+                        return;
+                    }
+
+                    FormModel.ExpenseItemId = null;
+                    FormModel.ExpenseItemName = customName;
+                }
+                else
+                {
+                    if (FormModel.ExpenseItemId is not > 0)
+                    {
+                        await zabCanvasService!.PublishResultAsync(
+                            new SaveResult { Success = false, Message = "Select an expense item or enter an assessment-specific item." });
+                        return;
+                    }
+
+                    var expenseItem = await ExpenseItemsRepository.GetByIdAsync(FormModel.ExpenseItemId.Value);
+                    if (expenseItem is null || !expenseItem.Active)
+                    {
+                        await zabCanvasService!.PublishResultAsync(
+                            new SaveResult { Success = false, Message = "The selected expense item is no longer active. Choose another item." });
+                        return;
+                    }
+
+                    FormModel.ExpenseItemName = expenseItem.ExpenseItemName;
+                }
+
                 if (!CanClassifyDirectCosts)
                 {
                     FormModel.IsDirectProductionCost = false;
@@ -155,7 +216,9 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
 
                 if (FormModel.IsDirectorWages)
                 {
-                    if (FormModel.ExpenseItemId <= 0 || FormModel.ExpenseTypeId <= 0)
+                    if ((FormModel.ExpenseItemId is not > 0
+                         && string.IsNullOrWhiteSpace(FormModel.ExpenseItemName))
+                        || FormModel.ExpenseTypeId <= 0)
                     {
                         await zabCanvasService!.PublishResultAsync(
                             new SaveResult { Success = false, Message = "Select an expense type and item for director wages." });
@@ -224,6 +287,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                 AssessmentId = sessionService.AssessmentId ?? 0
             };
 
+            IsCustomExpenseItem = false;
             MonthlyValues = new decimal[12];
             BulkAnnualValueTarget = 0;
             StateHasChanged();

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using ViabilityIQ.Application.Interfaces;
+using ViabilityIQ.Shared.DataModels;
 using ViabilityIQ.Shared.FinancialModels;
 
 namespace ViabilityIQ.Web.Components.Pages_Assessments.ProjectionComponents;
@@ -8,12 +9,14 @@ public partial class CashflowMainPagesComponent : ComponentBase, IDisposable
 {
     [Inject] private ICashflowProjectionService ProjectionService { get; set; } = default!;
     [Inject] private IProjectionStateManager ProjectionStateManager { get; set; } = default!;
+    [Inject] private IGenericDataRepository<Assessment> AssessmentRepository { get; set; } = default!;
     [Inject] private ILogger<CashflowMainPagesComponent> Logger { get; set; } = default!;
     [Parameter] public long AssessmentId { get; set; }
 
     private CashflowProjectionResult? Projection { get; set; }
     private bool IsLoading { get; set; }
     private string? ErrorMessage { get; set; }
+    private string? AssessmentCaseNumber { get; set; }
     private long _loadedAssessmentId;
     private bool _subscribed;
 
@@ -44,6 +47,10 @@ public partial class CashflowMainPagesComponent : ComponentBase, IDisposable
         ErrorMessage = null;
         try
         {
+            var assessment = await AssessmentRepository.GetByIdAsync(AssessmentId)
+                ?? throw new InvalidOperationException(
+                    $"Assessment {AssessmentId} could not be found.");
+            AssessmentCaseNumber = assessment.CaseNumber;
             Projection = await ProjectionService.CalculateAsync(AssessmentId);
             _loadedAssessmentId = AssessmentId;
         }

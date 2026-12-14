@@ -64,10 +64,10 @@ namespace ViabilityIQ.Web.Components.Pages
                     Title = "Reg?", ServerField = nameof(BusinessDto.Registered),
                     Value = x => x.Registered ? "Yes" : "No", Searchable = false
                 },
-                //new() {
-                //    Title = "VAT Reg?", ServerField = nameof(BusinessDto.VATRegistered),
-                //    Value = x => x.VATRegistered ? "Yes" : "No", Searchable = false
-                //},
+                new() {
+                    Title = "VAT Reg?", ServerField = nameof(BusinessDto.VATRegistered),
+                    Value = x => x.VATRegistered ? "Yes" : "No", Searchable = false
+                },
                 new() {
                     Title = "Region", ServerField = nameof(BusinessDto.ProvinceName),
                     Value = x => x.ProvinceName ?? "", Filterable = true
@@ -155,7 +155,7 @@ namespace ViabilityIQ.Web.Components.Pages
             {
                 _Toast!.ShowSuccess(_result.Message, sessionService!.AppTitle);
                 if (_result.RefreshGrid && businessTable is not null)
-                    await businessTable.RefreshAsync();
+                    await businessTable.RefreshAndResetAsync();
             }
             else if (!_result.Cancelled)
             {

@@ -20,7 +20,6 @@ namespace ViabilityIQ.Shared.DataModels
         // ====================================================
         [Dapper.Contrib.Extensions.Key] public long AssessmentAssetId { get; set; }
         public long AssessmentId { get; set; }
-        public long AssetTypeId { get; set; }
         [Required(ErrorMessage = "Asset Description is required.")]
         public string? AssetName { get; set; }
         public string AssetReference { get; set; } = string.Empty;   //-- Serial number, license plate, etc.

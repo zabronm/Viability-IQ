@@ -2,39 +2,39 @@
 @layout MainLayout_Assessment
 @namespace ViabilityIQ.Web.Components.Pages_Assessments
 
-<div class="assessment-history container-fluid px-2">
-    <header class="history-hero">
-        <div>
-            <span>Assessment governance</span>
-            <h1>Version history &amp; comparison</h1>
-            <p>Review saved assessment snapshots and compare their projected outcomes.</p>
+<div class="assessment-history p-0 position-relative dashboard-workspace container-fluid assessment-print-page">
+    <PageHeading_Assessment _pageTitle="Version History"
+                            PageTitle="Version History &amp; Comparison"
+                            CurrentPage="PageType.AssessmentHistory" />
+
+    <div class="row bg-white g-3 mt-1 mb-1 py-2 px-2 history-content">
+        <div class="col-12">
+            <div class="history-intro">
+                <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+                <span>Review saved assessment snapshots and compare their projected outcomes.</span>
+            </div>
         </div>
-        @if (Assessment is not null)
+
+        @if (IsLoading)
         {
-            <div class="history-case">
-                <small>Assessment</small>
-                <strong>@Assessment.CaseNumber</strong>
+            <div class="col-12">
+                <div class="history-card text-muted" role="status">
+                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading assessment history…
+                </div>
             </div>
         }
-    </header>
-
-    @if (IsLoading)
-    {
-        <div class="history-card text-muted">
-            <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading assessment history…
-        </div>
-    }
-    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
-    {
-        <div class="alert alert-danger" role="alert">@ErrorMessage</div>
-    }
-    else
-    {
-        <div class="history-grid">
+        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="col-12"><div class="alert alert-danger mb-0" role="alert">@ErrorMessage</div></div>
+        }
+        else
+        {
+            <div class="col-12">
+                <div class="history-grid">
             <section class="history-card">
                 <div class="history-card-heading">
                     <div>
-                        <span class="history-eyebrow">Saved record</span>
+                        <span class="history-eyebrow"><i class="bi bi-clock-history me-1"></i>Saved record</span>
                         <h2>Assessment versions</h2>
                     </div>
                     <span class="history-count">@Versions.Count version(s)</span>
@@ -81,7 +81,7 @@
                 <section class="history-card">
                     <div class="history-card-heading">
                         <div>
-                            <span class="history-eyebrow">Preserve current work</span>
+                            <span class="history-eyebrow"><i class="bi bi-bookmark-plus me-1"></i>Preserve current work</span>
                             <h2>Create a checkpoint</h2>
                         </div>
                     </div>
@@ -97,7 +97,7 @@
                                       @bind="ChangeSummary" placeholder="Describe what changed or why this checkpoint matters."></textarea>
                         </div>
                         <div class="col-12 d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-primary" @onclick="CreateCheckpointAsync" disabled="@IsSaving">
+                            <button type="button" class="btn btn-success btn-sm" @onclick="CreateCheckpointAsync" disabled="@IsSaving">
                                 @if (IsSaving)
                                 {
                                     <span class="spinner-border spinner-border-sm me-1" role="status"></span>
@@ -123,7 +123,7 @@
             <section class="history-card mt-3">
                 <div class="history-card-heading">
                     <div>
-                        <span class="history-eyebrow">Compare projections</span>
+                        <span class="history-eyebrow"><i class="bi bi-arrow-left-right me-1"></i>Compare projections</span>
                         <h2>Version comparison</h2>
                     </div>
                 </div>
@@ -146,7 +146,7 @@
                             }
                         </select>
                     </label>
-                    <button class="btn btn-outline-primary" type="button" @onclick="CompareAsync"
+                    <button class="btn btn-outline-success btn-sm" type="button" @onclick="CompareAsync"
                             disabled="@IsComparing">
                         @if (IsComparing)
                         {
@@ -223,5 +223,7 @@
                 }
             </section>
         }
-    }
+            </div>
+        }
+    </div>
 </div>

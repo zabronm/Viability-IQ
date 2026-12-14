@@ -141,6 +141,20 @@ The organization hierarchy includes tenant, company, region/province, and site/b
 
 **Security rule:** never rely on hiding a UI button as the authorization check. Enforce access in the service/repository path that reads or mutates the record. When adding an entity type or a special query, confirm that it cannot bypass tenant and assessment scope.
 
+### Client and Business record scope
+
+Client and Business access is narrower than general tenant membership. New records receive the creator's current site in `CreatedBranchId`; updates preserve the stored owner/site instead of transferring ownership. Reads, lookups, reference validation, and writes enforce the same scope in the repositories. The Business `ClientId` is the owner/contact relationship and is not an access-control field.
+
+| Role | Client/Business access |
+|---|---|
+| Tenant Owner or Tenant Administrator | Tenant-wide operational access. |
+| Branch Manager (shown as Site Manager in user-facing guidance) | Can read records created at the assigned site; can edit/delete another user's record only with an explicit grant. |
+| Regional Manager | Can read records for sites in the assigned region and manage records/assessments they create; cannot read another region or edit/delete another user's record without a grant. |
+| Viewer | Tenant-wide read-only operational access. |
+| Billing Manager | Billing functions only unless another role is also assigned. |
+
+Explicit View/Edit/Delete record grants remain a scoped exception, but never cross tenant boundaries. Legacy Client/Business records with no resolvable creator site remain unassigned during migration; creators and users with explicit grants retain access. Do not treat `CreatedBranchId` as a replacement for the Client/Business relationship or an assessment's own scope checks.
+
 Support consultant access is a separate, global Identity role named `Support Consultant`, not a tenant membership role. `SupportRoleSeeder` ensures the role exists at startup after database initialization. Administrators with the global `Admin` role grant or remove it at `/admin/support-consultants`; consultants access support chats from the **Support Chats** tab within `/settings/notifications`. The tab is role-gated in the UI, and `SupportService` independently checks the role and assignment before consultant operations. A consultant may claim a waiting conversation; only its assigned consultant may reply or close it. Users may read and update only their own conversations in their active tenant. Role changes may not update an already-issued authentication principal immediately; have the affected staff member sign in again if access does not reflect the change.
 
 ## 7. Assessment lifecycle and operational references
@@ -245,6 +259,30 @@ When seeing errors in generated files under `obj\...\RazorSourceGenerator`—for
 
 Component parameters and event callbacks should follow the existing component patterns. Keep data access and calculation decisions in services, not code-behind event handlers, unless the behavior is strictly UI state.
 
+### Assessment accounting imports and locale
+
+The **Import Data** tab follows **Funding & Assets** on the assessment assumptions page and hosts `AssessmentDataImportPage`. It imports CSV and `.xlsx` files for Sales, Expenses, Assets, and Stock. `AssessmentImportFileParser` handles bounded CSV/XLSX parsing; the component provides column/reference mapping, validation, preview, explicit confirmation, and six downloadable templates (available without changing the import selection). Sales and expenses support both month-summary rows and transaction rows; transaction rows are bucketed into the assessment's 12 months and grouped by category/type plus description. Asset rows remain individual. Imports do not create master-data values or perform currency conversion.
+
+The assessment import UI limits uploads to 10 MB and 10,000 data rows. Users can opt to skip row-level validation/duplicate issues and import valid rows; global blockers such as required mappings or currency mismatch must still be resolved. An explicit overwrite option updates exactly one matching existing Sales, Expense, Asset, or Stock record. Matching multiple existing records remains blocking, expense near-duplicates are not overwritten automatically, and duplicates within the uploaded file must be corrected or skipped. Stock matching uses the assessment Sales Category and item description. Sales category values are mapped to assessment Sales Categories selected from active Product/Service Categories. An unmatched Expense Item may be retained as an assessment-specific name and does not create tenant master data.
+
+Persistence uses `IGenericDataRepository<T>.SaveAsync` per record, so a database failure during a multi-record import can leave earlier records committed; the UI reports added/updated/skipped counts. Successful and partial saves refresh the assessment navigation indicators and provide toast plus on-page feedback. Stock only counts as populated when an active stock/material/balance row contains at least one nonzero quantity or financial value. If whole-import atomicity becomes a requirement, implement a transaction-aware batch repository that preserves the generic repository's tenant authorization, audit, reference-validation, and activity-log behavior before changing this workflow.
+
+`AssessmentLocaleOptions.SupportedCultures` derives country-specific culture choices and `CurrencyCodes` from supported ISO regions. `GenericDataRepository` validates assessment locale/currency selections against these options. Locale selection controls formatting and import parsing; it does not translate UI copy or perform foreign-exchange conversion. See [Accounting data imports](ACCOUNTING-DATA-IMPORTS.md) for user workflows, templates, and file interpretation.
+
+### Master-data imports
+
+`Settings.razor` exposes **Import Master Data** next to the System Settings heading and hosts `MasterDataImportComponent`. The component supports CSV/XLSX imports for Business Sectors, Clients, Businesses, Banks/Funders, Product/Service Categories, Asset Categories, Expense Types, Expense Items, and Loan Types. Its template list is independent of the selected import type, so all available templates can be downloaded directly. It reuses `AssessmentImportFileParser`, maps required source columns, loads existing records and reference lookups before validation, and skips existing/in-file duplicate keys.
+
+Uploads are limited to 10 MB and 10,000 data rows. Invalid rows block import unless the user enables skip mode; rows with invalid required references remain excluded. Business imports validate the selected Client and sector against current lookups, so `ClientId` remains the business owner/contact relation, distinct from creator/site record scope. Import outcomes are shown both in the component and through the standard toast service. Keep the mapping fields, lookup loading, duplicate keys, template links and row validation synchronized when adding a master-data type.
+
+### Assessment indicators, projection identity, and layout
+
+After assessment imports save any rows, the active navigation indicators are refreshed, including when some rows were skipped. `AssessmentDataValidationService` treats stock as present only when an active Trading/legacy stock item or Manufacturing material/balance has a nonzero quantity or monetary value; a zero-only row does not make the Stock badge green. When adding an input type, update both its indicator query and its nonzero readiness rule.
+
+Cashflow Projections displays the assessment's case number from the assessment record. Keep the identity visible in the projection header and do not substitute a business or client identifier. Both `MainLayout` and `MainLayout_Assessment` constrain the page to a single content scrollbar; the navigation/sidebar scroll region may remain independently scrollable.
+
+Loan saves from both the Assumptions loan list and the dedicated Loans page use the standard success toast and refresh the loan list so newly saved records are visible without navigating away. Keep the shared `LoansListComponent` save callback and refresh behavior consistent at both call sites.
+
 ### Support modules: design and operation
 
 The support feature has two user-facing paths and a consultant workflow:
@@ -287,6 +325,16 @@ Before changing a schema:
 6. Validate the script against a disposable database or a restored backup before production. Confirm the resulting schema and representative data after execution.
 
 For production deployments, coordinate the order of database and application changes. Do not apply a script to a user database from an unreviewed branch. Keep a rollback/restore plan for data migrations; a transaction does not substitute for a backup.
+
+### Client/Business regional-access migration
+
+Apply `ViabilityIQ.Modules\Database_Sql\2026-12-13_ClientBusinessRegionalAccess.sql` after the tenant role and Region/Site hierarchy migrations and before deploying the matching application code. The idempotent SQL script adds nullable `CreatedBranchId` columns to `dbo.tblClient` and `dbo.tblBusiness`, backfills them from the creator's active tenant membership and active default Site, and adds tenant/site indexes. Records without a resolvable Site remain unassigned; do not assign them to an arbitrary Site. The script also creates or refreshes the protected `REGIONAL_MANAGER` tenant role for existing tenants. Application startup does not execute this script.
+
+Back up the target database, test the script against a restored copy, and review any remaining null `CreatedBranchId` records before rollout. Confirm that existing explicit record grants and creator access still work, and test Owner/Administrator, Branch Manager, Regional Manager, Viewer, and Billing Manager behavior across same-Site, same-Region, and other-Region records.
+
+### Organization Profile postal-city schema
+
+The Organization Profile form saves a `Company` entity through `GenericDataRepository<Company>`, not a separate Company DTO. The mapped model includes `Postal_CityTown`, so the target database must also have `dbo.tblCompany.Postal_CityTown`. Apply the idempotent `ViabilityIQ.Modules\Database_Sql\2026-12-14_CompanyPostalCityTown.sql` migration before deploying the matching form/model. It adds the nullable `nvarchar(200)` column when absent; the form and model enforce the same 200-character limit. Application startup does not execute this script.
 
 ## 11. Build, run, and validation
 

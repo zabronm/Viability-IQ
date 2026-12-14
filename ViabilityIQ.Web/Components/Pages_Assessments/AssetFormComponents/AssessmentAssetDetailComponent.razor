@@ -21,7 +21,7 @@ else
             <div>
                 <span class="aadc-eyebrow">Asset profile</span>
                 <h3>@(Asset.AssetName ?? "Unnamed Asset")</h3>
-                <p>@(AssetDto?.AssetCategoryName ?? "Uncategorised") · @(AssetDto?.AssetTypeName ?? "Unspecified")</p>
+                <p>@(AssetDto?.AssetCategoryName ?? "Uncategorised")</p>
             </div>
             <span class="aadc-status">@Asset.StatusLabel</span>
         </header>
@@ -83,7 +83,7 @@ else
                         {
                             <tr class="@(!month.IsActive ? "aadc-inactive-month" : string.Empty)">
                                 <td>
-                                    <strong>Month @(month.Month)</strong>
+                                    <strong>M@month.Month</strong>
                                     @if (month.IsAcquisitionMonth)
                                     {
                                         <span class="aadc-start-badge"><i class="bi bi-arrow-right"></i> Start</span>

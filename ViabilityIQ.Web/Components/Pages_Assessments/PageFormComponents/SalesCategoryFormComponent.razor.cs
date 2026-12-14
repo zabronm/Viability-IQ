@@ -19,8 +19,10 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
         [Inject] private IGenericDataRepository<AssessmentSalesCategory> DataRepository { get; set; } = default!;
         [Inject] private IGenericDataRepository<AssessmentSales> salesRepository { get; set; } = default!;
         [Inject] private IGenericDataRepository<AssessmentStock> stockRepository { get; set; } = default!;
+        [Inject] private IGenericDataRepository<ProductCategory> ProductCategoryRepository { get; set; } = default!;
 
-
+        private List<ProductCategory> ProductCategories { get; set; } = [];
+        private long SelectedProductCategoryId { get; set; }
         private AssessmentSalesCategory? Model { get; set; }
         private AssessmentSales? SalesModel { get; set; }
         private AssessmentStock? StockModel { get; set; }
@@ -39,6 +41,10 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
             try
             {
                 IsLoading = true;
+                ProductCategories = (await ProductCategoryRepository.GetAllAsync())
+                    .Where(category => category.Active)
+                    .OrderBy(category => category.ProductCategoryName)
+                    .ToList();
 
                 if (AssessmentSalesCategoryId > 0)
                 {
@@ -47,6 +53,14 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     if (existingRecord != null)
                     {
                         Model = existingRecord;
+                        SelectedProductCategoryId = ProductCategories
+                            .FirstOrDefault(category =>
+                                string.Equals(
+                                    category.ProductCategoryName?.Trim(),
+                                    Model.AssessmentSalesCategoryName?.Trim(),
+                                    StringComparison.OrdinalIgnoreCase)
+                                && category.IncomeTypeId == Model.IncomeTypeId)
+                            ?.ProductCategoryId ?? 0;
                     }
                     else
                     {
@@ -59,7 +73,6 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     // Mode B: CREATE mode clean canvas allocation blueprint initialization
                     Model = new AssessmentSalesCategory
                     {
-                        IncomeTypeId = 1,      //Default to Sales type
                         AssessmentSalesCategoryId = 0, // Signals repo to trigger an automated SQL INSERT statement
                         AssessmentId = AssessmentId,
                         AssessmentSalesCategoryName = string.Empty,
@@ -82,12 +95,49 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
             }
         }
 
+        private void OnProductCategoryChanged(ChangeEventArgs args)
+        {
+            if (!long.TryParse(args.Value?.ToString(), out var categoryId))
+            {
+                SelectedProductCategoryId = 0;
+                if (Model is not null)
+                {
+                    Model.AssessmentSalesCategoryName = string.Empty;
+                }
+
+                return;
+            }
+
+            var selectedCategory = ProductCategories.FirstOrDefault(
+                category => category.ProductCategoryId == categoryId);
+            if (selectedCategory is null || Model is null)
+            {
+                SelectedProductCategoryId = 0;
+                return;
+            }
+
+            SelectedProductCategoryId = selectedCategory.ProductCategoryId;
+            Model.AssessmentSalesCategoryName = selectedCategory.ProductCategoryName;
+            Model.IncomeTypeId = selectedCategory.IncomeTypeId;
+            if (selectedCategory.MarkupPercentage.HasValue)
+            {
+                Model.MarkupPercentage = selectedCategory.MarkupPercentage.Value;
+            }
+        }
+
         public async Task ExecuteSaveWorkflow()
         {
             SaveResult executionFeedbackPackage;
 
             if (Model == null || IsSubmitting)
             {
+                return;
+            }
+
+            if (SelectedProductCategoryId == 0)
+            {
+                await PublishResultAsync(SaveResult.Failed(
+                    "Select an active product/service category from Settings."));
                 return;
             }
 

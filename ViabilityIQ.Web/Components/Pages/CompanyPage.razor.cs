@@ -75,6 +75,12 @@ namespace ViabilityIQ.Web.Components.Pages
             {
                 var resultSet = await companyRepository.GetAllAsync();
                 companyList = resultSet != null && resultSet.Any() ? resultSet.ToList() : new List<Company>();
+                var activeTenantCompany = companyList.FirstOrDefault(
+                    company => company.TenantId == sessionService?.TenantId);
+                if (activeTenantCompany is not null)
+                {
+                    sessionService?.SetCompanyName(activeTenantCompany.CompanyName ?? string.Empty);
+                }
             }
             catch (Exception exception)
             {

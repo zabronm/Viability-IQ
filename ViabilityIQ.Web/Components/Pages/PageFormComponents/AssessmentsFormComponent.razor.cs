@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,13 +13,12 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
 {
     public partial class AssessmentsFormComponent
     {
-        [Inject] private ILogger<AssessmentsFormComponent> Logger { get; set; } = default!;
         [Inject] private IGenericDataRepository<Assessment> assessmentRepository { get; set; } = default!;
         [Inject] private IGenericDataRepository<BusinessDto> businessLookupRepository { get; set; } = default!;
         [Inject] private OffCanvasStateService? OffcanvasService { get; set; } = default!;  // ✅ ADD THIS
+        [Inject] private ILogger<AssessmentsFormComponent> Logger { get; set; } = default!;
 
         [Parameter] public long AssessmentId { get; set; } = 0;
-        [Parameter] public long InitialBusinessId { get; set; }
 
         private Assessment assessmentModel = new();
         private Dictionary<long, string> activeBusinessLookup = new();
@@ -54,7 +52,7 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
 
         private void OnCultureChanged(string? cultureName)
         {
-            var locale = AssessmentLocaleOptions.EnglishCultures
+            var locale = AssessmentLocaleOptions.SupportedCultures
                 .FirstOrDefault(item => item.CultureName == cultureName);
             if (locale is null)
                 return;
@@ -75,10 +73,7 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                 }
 
             }
-            catch (Exception ex)
-            {
-                Logger.LogError(ex, "Failed to load assessment business options.");
-            }
+            catch { /* Graceful configuration fallback */ }
         }
 
         protected override async Task OnParametersSetAsync()
@@ -93,19 +88,19 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                     if (record != null)
                     {
                         assessmentModel = record;
-                        formattedStartDate = assessmentModel.AssessmentStartDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+                        formattedStartDate = assessmentModel!.AssessmentStartDate?.ToString("yyyy-MM-dd") ?? string.Empty;
                         formattedEndDate = assessmentModel.AssessmentFinishDate?.ToString("yyyy-MM-dd") ?? string.Empty;
 
                         boolStock = assessmentModel.blStock == 1;
                         boolDebtors = assessmentModel.blDebtorsCreditors == 1;
                         boolExpenses = assessmentModel.blExpenses == 1;
                         boolSales = assessmentModel.blSales == 1;
-                        boolVat = assessmentModel.blVat == 1;                        
+                        boolVat = assessmentModel.blVat == 1;
                     }
                 }
                 catch (Exception ex)
                 {
-                    Logger.LogError(ex, "Failed to load assessment {AssessmentId}.", AssessmentId);
+                    Logger.LogError(ex, "Unable to load assessment {AssessmentId}", AssessmentId);
                 }
                 finally
                 {
@@ -117,9 +112,8 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                 assessmentModel = new Assessment
                 {
                     StatusId = 1,
-                    AssessmentTypeId = 1,
+                    AssessmentTypeId = 1, //Trouble line ---assessmentType table is nolonger in use, so line must be removed together with its reference
                     AssessmentModeId = (int)AssessmentMode.Trading,
-                    BusinessId = InitialBusinessId,
                     Active = true
                 };
 
@@ -169,7 +163,6 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                 assessmentModel.blExpenses = boolExpenses ? 1 : 0;
                 assessmentModel.blSales = boolSales ? 1 : 0;
                 assessmentModel.blVat = boolVat ? 1 : 0;
-                assessmentModel.AssessmentTypeId = 4;               //============  This field is redundant, value only for FK constraint compatibility ==============
 
                 bool operationSuccess = await assessmentRepository.SaveAsync(assessmentModel);
 
@@ -196,7 +189,6 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
             }
             catch (Exception ex)
             {
-                Logger.LogError(ex, "Failed to save assessment {AssessmentId}.", AssessmentId);
                 var message = $"Unable to save the assessment: {ex.Message}";
                 formError = message;
                 finalResult.Success = false;
@@ -216,7 +208,7 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
             assessmentModel = new Assessment
             {
                 StatusId = 1,
-                AssessmentTypeId = 4,                           //============  This field is redundant, value only for FK constraint compatibility ==============
+                AssessmentTypeId = 1,
                 AssessmentModeId = (int)AssessmentMode.Trading,
                 Active = true
             };

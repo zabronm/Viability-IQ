@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Interfaces;
-using ViabilityIQ.Infrastructure.Repositories;
 using ViabilityIQ.Shared.DataModels;
 using ViabilityIQ.Shared.DataModels.FinCalculations;
 using ViabilityIQ.Shared.SharedModels;
@@ -22,7 +21,6 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
     {
         #region Injected Services
 
-        [Inject] MasterDataService? ViqCrudService { get; set; }
         [Inject] IGenericDataRepository<AssessmentExpenses> ExpensesRepository { get; set; } = default!;
         [Inject] IGenericDataRepository<ExpenseItems> ExpenseItemsRepository { get; set; } = default!;
         [Inject] IGenericDataRepository<ExpenseType> ExpenseTypesRepository { get; set; } = default!;
@@ -173,66 +171,48 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             {
                 Logger?.LogDebug("Loading expenses data for assessment {AssessmentId}", AssessmentId);
 
-                var resultTask = ViqCrudService!.GetListAsync<AssessmentExpensesDto>(
-                    "vw_assessment_expenses_list",
-                    new { AssessmentId },
-                    "AssessmentId");
                 var expenseRecordsTask = ExpensesRepository.GetAllAsync(x =>
                     x.AssessmentId == AssessmentId && x.Active);
                 var expenseItemsTask = ExpenseItemsRepository.GetAllAsync();
                 var expenseTypesTask = ExpenseTypesRepository.GetAllAsync();
-                await Task.WhenAll(resultTask, expenseRecordsTask, expenseItemsTask, expenseTypesTask);
-                var expenseRecords = (await expenseRecordsTask)
-                    .ToDictionary(x => x.AssessmentExpenseId);
+                await Task.WhenAll(expenseRecordsTask, expenseItemsTask, expenseTypesTask);
+                var expenseRecords = await expenseRecordsTask;
                 var expenseItemNames = (await expenseItemsTask)
                     .Where(x => !string.IsNullOrWhiteSpace(x.ExpenseItemName))
                     .ToDictionary(x => x.ExpenseItemId, x => x.ExpenseItemName!);
                 var expenseTypeNames = (await expenseTypesTask)
                     .Where(x => !string.IsNullOrWhiteSpace(x.ExpenseTypeName))
                     .ToDictionary(x => x.ExpenseTypeId, x => x.ExpenseTypeName!);
-                var result = await resultTask;
 
-                if (result != null)
+                ExpenseStreams = expenseRecords.Select(expenseRecord =>
                 {
-                    ExpenseStreams = result.Select(s =>
+                    var expenseItemId = expenseRecord.ExpenseItemId ?? 0;
+                    return new UnifiedExpenseViewModel
                     {
-                        var expenseId = s.AssessmentExpenseId > 0
-                            ? s.AssessmentExpenseId
-                            : s.AssessmentExpensesId;
-                        expenseRecords.TryGetValue(expenseId, out var expenseRecord);
-                        var expenseItemId = expenseRecord?.ExpenseItemId ?? s.ExpenseItemId;
-                        var expenseTypeId = expenseRecord?.ExpenseTypeId ?? s.ExpenseTypeId;
-                        return new UnifiedExpenseViewModel
-                        {
-                            Id = expenseId,
-                            Description = expenseRecord?.Description ?? s.Description ?? string.Empty,
-                            ExpenseItemId = expenseItemId,
-                            ExpenseItemName = expenseItemNames.GetValueOrDefault(expenseItemId)
-                                ?? s.ExpenseItemName
-                                ?? "N/A",
-                            TypeId = expenseTypeId,
-                            TypeName = expenseTypeNames.GetValueOrDefault(expenseTypeId)
-                                ?? s.ExpenseTypeName
-                                ?? "N/A",
-                            IsDirectorWages = expenseRecord?.IsDirectorWages ?? false,
-                            IsDirectProductionCost = expenseRecord?.IsDirectProductionCost ?? false,
-                            blSameMonthlyAmountUsed = expenseRecord?.blSameMonthlyAmountUsed ?? false,
-                            SameMonthlyAmount = expenseRecord?.SameMonthlyAmount ?? s.SameMonthlyAmount,
-                            PercentageOfSalesRate = expenseRecord?.PercentageOfSalesRate ?? s.PercentageOfSalesRate,
-                            blSendToCashBook = expenseRecord?.blSendToCashBook ?? s.blSendToCashBook,
-                            blPercentageOfSalesUsed = expenseRecord?.blPercentageOfSalesUsed ?? s.blPercentageOfSalesUsed,
-                            MonthlyValues = expenseRecord?.MonthlyValues
-                                ?? new decimal[] { s.Month_1, s.Month_2, s.Month_3, s.Month_4, s.Month_5, s.Month_6,
-                                                   s.Month_7, s.Month_8, s.Month_9, s.Month_10, s.Month_11, s.Month_12 }
-                        };
-                    }).ToList();
+                        Id = expenseRecord.AssessmentExpenseId,
+                        Description = expenseRecord.Description ?? string.Empty,
+                        ExpenseItemId = expenseItemId,
+                        ExpenseItemName = expenseRecord.ExpenseItemName
+                            ?? expenseItemNames.GetValueOrDefault(expenseItemId)
+                            ?? "N/A",
+                        TypeId = expenseRecord.ExpenseTypeId,
+                        TypeName = expenseTypeNames.GetValueOrDefault(expenseRecord.ExpenseTypeId) ?? "N/A",
+                        IsDirectorWages = expenseRecord.IsDirectorWages,
+                        IsDirectProductionCost = expenseRecord.IsDirectProductionCost,
+                        blSameMonthlyAmountUsed = expenseRecord.blSameMonthlyAmountUsed,
+                        SameMonthlyAmount = expenseRecord.SameMonthlyAmount,
+                        PercentageOfSalesRate = expenseRecord.PercentageOfSalesRate,
+                        blSendToCashBook = expenseRecord.blSendToCashBook,
+                        blPercentageOfSalesUsed = expenseRecord.blPercentageOfSalesUsed,
+                        MonthlyValues = expenseRecord.MonthlyValues
+                    };
+                }).ToList();
 
-                    Logger?.LogInformation(
-                        "Loaded {ExpenseCount} expense records for assessment {AssessmentId}",
-                        ExpenseStreams.Count, AssessmentId);
+                Logger?.LogInformation(
+                    "Loaded {ExpenseCount} expense records for assessment {AssessmentId}",
+                    ExpenseStreams.Count, AssessmentId);
 
-                    StateHasChanged();
-                }
+                StateHasChanged();
             }
             catch (Exception ex)
             {
@@ -277,7 +257,8 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             var expense = new AssessmentExpenses
             {
                 AssessmentExpenseId = stream.Id,
-                ExpenseItemId = stream.ExpenseItemId,
+                ExpenseItemId = stream.ExpenseItemId > 0 ? stream.ExpenseItemId : null,
+                ExpenseItemName = stream.ExpenseItemName,
                 Description = stream.Description,
                 ExpenseTypeId = stream.TypeId,
                 IsDirectorWages = stream.IsDirectorWages,
@@ -293,7 +274,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             await zabCanvasService!.ShowAsync(new CanvasRequest
             {
                 Title = stream.Id == 0 ? "Add Expense Stream" : "Edit Expense Stream",
-                Width = 450,
+                Width = 500,
                 ComponentType = typeof(AssessmentExpensesFormComponent),
                 Parameters = new { ExpenseContext = expense },
                 ResultCallback = OnSaveComplete

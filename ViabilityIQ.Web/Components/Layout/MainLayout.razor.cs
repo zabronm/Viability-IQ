@@ -69,14 +69,7 @@ namespace ViabilityIQ.Web.Components.Layout
         {
             currentTitle = request.Title;
 
-            if (request.Width > 0)
-            {
-                var widthStr = request.Width.ToString();
-                if (!string.IsNullOrEmpty(widthStr) && int.TryParse(widthStr.Replace("px", "").Trim(), out var parsedWidth))
-                {
-                    currentWidth = parsedWidth;
-                }
-            }
+            currentWidth = request.Width;
 
             dynamicComponentType = request.ComponentType;
             dynamicParameters = OffCanvasStateService.ConvertToDictionary(request.Parameters);
@@ -228,6 +221,7 @@ namespace ViabilityIQ.Web.Components.Layout
             SessionService.SetActiveTenant(
                 tenant.TenantId,
                 tenant.TenantName,
+                tenant.CompanyName,
                 tenant.TenantType,
                 tenant.PlanCode,
                 tenant.SubscriptionStatus,

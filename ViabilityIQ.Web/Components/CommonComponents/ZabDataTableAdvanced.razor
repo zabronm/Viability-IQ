@@ -103,6 +103,10 @@
         <table class="zdt-table">
             <thead>
                 <tr>
+                    @if (ShowExpand)
+                    {
+                        <th class="zdt-expand-header"><span class="zdt-static-header">Details</span></th>
+                    }
                     @foreach (var column in Columns)
                     {
                         <th class="@column.HeaderCssClass" aria-sort="@GetAriaSort(column)">
@@ -128,6 +132,10 @@
                 @if (ShowFilters)
                 {
                     <tr class="zdt-filter-row">
+                        @if (ShowExpand)
+                        {
+                            <th></th>
+                        }
                         @foreach (var column in Columns)
                         {
                             <th>
@@ -174,6 +182,18 @@
                     {
                         <tr class="zdt-data-row @(IsRowClickable ? "clickable" : null) @ResolveRowCssClass(row)"
                             @onclick="() => HandleRowClick(row)">
+                            @if (ShowExpand)
+                            {
+                                <td class="zdt-expand-cell" @onclick:stopPropagation="true">
+                                    <button class="zdt-expand-button" type="button"
+                                            aria-expanded="@(IsExpanded?.Invoke(row) == true)"
+                                            aria-label="@(IsExpanded?.Invoke(row) == true ? "Collapse details" : "Expand details")"
+                                            @onclick="() => OnExpandToggle.InvokeAsync(row)">
+                                        <i class="bi @(IsExpanded?.Invoke(row) == true ? "bi-chevron-down" : "bi-chevron-right")"
+                                           aria-hidden="true"></i>
+                                    </button>
+                                </td>
+                            }
                             @foreach (var column in Columns)
                             {
                                 <td class="@ResolveCssClass(column, row)"
@@ -253,6 +273,12 @@
                                 </td>
                             }
                         </tr>
+                        @if (RowDetailsTemplate is not null && IsExpanded?.Invoke(row) == true)
+                        {
+                            <tr class="zdt-row-details">
+                                <td colspan="@ColumnSpan">@RowDetailsTemplate(row)</td>
+                            </tr>
+                        }
                     }
                 }
             </tbody>

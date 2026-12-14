@@ -2,7 +2,8 @@
 .fa-layout-wrapper {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    height: 100vh;
+    min-height: 0;
     width: 100%;
     overflow-x: hidden;
     /*overflow-y: auto;*/
@@ -14,6 +15,7 @@
     display: flex;
     align-items: center;
     height: 60px;
+    flex: 0 0 60px;
     background-color: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     padding: 0 20px;
@@ -24,6 +26,7 @@
 .fa-workspace-container {
     display: flex;
     flex: 1;
+    min-height: 0;
     overflow: visible;
 }
 
@@ -314,6 +317,27 @@
     gap: 20px;
 }
 
+.main-tenant-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 280px;
+    padding: 6px 12px;
+    border: 1px solid #d5e5e2;
+    border-radius: 999px;
+    color: #176b63;
+    background: #effaf8;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.main-tenant-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .viq-help-link {
     display: inline-flex;
     align-items: center;
@@ -533,6 +557,7 @@
 /* Workspace Canvas */
 .fa-main-content-surface {
     flex: 1;
+    min-height: 0;
     background-color: #f8fafc;
     /*overflow-y: visible;*/
     height: calc(100vh - 60px); /* Fill the exact remaining space below the 60px top bar */

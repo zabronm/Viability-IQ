@@ -8,12 +8,15 @@ use ViabilityIQ;
 -- ====================================================
 -- 1. ASSET CATEGORIES TABLE
 -- ====================================================
-CREATE TABLE [dbo].[tblAssetCategories]
+CREATE TABLE [dbo].[tblAssetCategory]
 (
     [AssetCategoryId] BIGINT PRIMARY KEY IDENTITY(1,1),
     [CategoryName] NVARCHAR(100) NOT NULL,   
     [DisplayOrder] INT DEFAULT 0,
     [IsCurrentAsset] BIT DEFAULT 0,  -- 1 = Current Asset, 0 = Non-Current/Fixed Asset
+    [DefaultDepreciationRate] DECIMAL(5,2) DEFAULT 0.00,
+    [DefaultUsefulLifeYears] INT,
+    [IsDepreciable] BIT DEFAULT 1,
     [BalanceSheetSection] NVARCHAR(100),
     [Active] BIT DEFAULT 1,
     [Remarks] NVARCHAR(500),
@@ -27,37 +30,13 @@ CREATE TABLE [dbo].[tblAssetCategories]
 );
 
 -- ====================================================
--- 2. ASSET TYPES TABLE
--- ====================================================
-CREATE TABLE [dbo].[tblAssetTypes]
-(
-    [AssetTypeId] BIGINT PRIMARY KEY IDENTITY(1,1),
-    [AssetCategoryId] BIGINT NOT NULL,
-    [TypeName] NVARCHAR(100) NOT NULL,   
-    [DefaultDepreciationRate] DECIMAL(5,2) DEFAULT 0.00,
-    [DefaultUsefulLifeYears] INT,
-    [IsDepreciable] BIT DEFAULT 1,
-    [IsCurrent] BIT DEFAULT 0,
-    [Active] BIT DEFAULT 1,
-    [Remarks] NVARCHAR(500),
-
-    [CreatedDate] DATETIME DEFAULT GETUTCDATE(),
-    [CreatedBy] BIGINT NOT NULL,
-    [ModifiedDate] DATETIME NULL,
-    [ModifiedBy] BIGINT NULL,    
-    INDEX [IX_AssetTypes_AssetCategoryId] ([AssetCategoryId]),
-    INDEX [IX_AssetTypes_Active] ([Active])
-);
-
--- ====================================================
--- 3. MAIN ASSETS TABLE
+-- 2. MAIN ASSETS TABLE
 -- ====================================================
 CREATE TABLE [dbo].[tblAssessmentAssets]
 (
     [AssessmentAssetId] BIGINT PRIMARY KEY IDENTITY(1,1),
     [AssessmentId] BIGINT NOT NULL,
     [AssetCategoryId] BIGINT,
-    [AssetTypeId] BIGINT,
     
     -- Asset Identification
     [AssetName] NVARCHAR(200) NOT NULL,   
@@ -114,7 +93,6 @@ CREATE TABLE [dbo].[tblAssessmentAssets]
     
     INDEX [IX_Assets_AssessmentId] ([AssessmentId]),
     INDEX [IX_Assets_AssetCategoryId] ([AssetCategoryId]),
-    INDEX [IX_Assets_AssetTypeId] ([AssetTypeId]),
     INDEX [IX_Assets_Active] ([Active]),
     INDEX [IX_Assets_IsCurrentAsset] ([IsCurrentAsset]),
     INDEX [IX_Assets_IsDepreciable] ([IsDepreciable])
@@ -176,29 +154,11 @@ CREATE TABLE [dbo].[tblAssetMovements]
 -- ====================================================
 -- 6. SAMPLE DATA INSERTION - ASSET CATEGORIES
 -- ====================================================
-INSERT INTO [dbo].[tblAssetCategories] 
-([CategoryName], Remarks, [DisplayOrder], [IsCurrentAsset], [BalanceSheetSection], [CreatedBy])
+INSERT INTO [dbo].[tblAssetCategory]
+([CategoryName], Remarks, [DisplayOrder], [IsCurrentAsset], [DefaultDepreciationRate],
+ [DefaultUsefulLifeYears], [IsDepreciable], [BalanceSheetSection], [CreatedBy])
 VALUES
-    ('Fixed Assets', 'Long-term tangible assets', 1, 0, 'Non-Current Assets', 1),
-    ('Current Assets', 'Short-term assets expected to convert to cash within a year', 2, 1, 'Current Assets', 1),
-    ('Intangible Assets', 'Non-physical assets with long-term value', 3, 0, 'Non-Current Assets', 1),
-    ('Investments', 'Long-term investments', 4, 0, 'Non-Current Assets', 1);
-
--- ====================================================
--- 7. SAMPLE DATA INSERTION - ASSET TYPES
--- ====================================================
-INSERT INTO [dbo].[tblAssetTypes] 
-([AssetCategoryId], [TypeName], Remarks, [DefaultDepreciationRate], [DefaultUsefulLifeYears], [IsDepreciable], [IsCurrent], [CreatedBy])
-VALUES
-    (1, 'Land', 'Buildings and land', 0, NULL, 0, 0, 1),
-    (1, 'Buildings', 'Commercial and residential buildings', 2.5, 40, 1, 0, 1),
-    (1, 'Machinery', 'Production and industrial machinery', 10, 10, 1, 0, 1),
-    (1, 'Vehicles', 'Cars, trucks, and other vehicles', 20, 5, 1, 0, 1),
-    (1, 'Furniture & Fixtures', 'Office furniture and fittings', 10, 10, 1, 0, 1),
-    (2, 'Cash', 'Physical cash holdings', 0, NULL, 0, 1, 1),
-    (2, 'Bank Accounts', 'Money in bank accounts', 0, NULL, 0, 1, 1),
-    (2, 'Receivables', 'Outstanding customer payments', 0, NULL, 0, 1, 1),
-    (2, 'Inventory', 'Stock of goods held for sale', 0, NULL, 0, 1, 1),
-    (3, 'Goodwill', 'Premium paid over fair value in acquisition', 10, 10, 1, 0, 1),
-    (3, 'Licenses & Permits', 'Business licenses and permits', 5, 20, 1, 0, 1),
-    (4, 'Shares & Securities', 'Investments in other companies', 0, NULL, 0, 0, 1);
+    ('Fixed Assets', 'Long-term tangible assets', 1, 0, 8.50, 16, 1, 'Non-Current Assets', 1),
+    ('Current Assets', 'Short-term assets expected to convert to cash within a year', 2, 1, 0.00, NULL, 0, 'Current Assets', 1),
+    ('Intangible Assets', 'Non-physical assets with long-term value', 3, 0, 7.50, 15, 1, 'Non-Current Assets', 1),
+    ('Investments', 'Long-term investments', 4, 0, 0.00, NULL, 0, 'Non-Current Assets', 1);

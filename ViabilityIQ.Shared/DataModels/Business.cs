@@ -16,6 +16,7 @@ namespace ViabilityIQ.Shared.DataModels
     {
         [Dapper.Contrib.Extensions.Key] public long BusinessId { get; set; }
         public long? TenantId { get; set; }
+        public long? CreatedBranchId { get; set; }
         [StringLength(12)]
         public string? BusinessCode { get; set; }
         [Required(ErrorMessage = "Business Name is required.")]
@@ -52,7 +53,7 @@ namespace ViabilityIQ.Shared.DataModels
 
 
         long IEntity.Id => BusinessId;
-        string ISortableEntity.DisplayName =>  BusinessName ?? string.Empty;
+        string ISortableEntity.DisplayName => BusinessName ?? string.Empty;
 
     }
 }

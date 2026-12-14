@@ -24,11 +24,13 @@ namespace ViabilityIQ.Application.Interfaces
         long ProvinceId { get; }
         long TenantId { get; }
         string TenantName { get; }
+        string CompanyName { get; }
         string TenantType { get; }
         string SubscriptionPlanCode { get; }
         string SubscriptionStatus { get; }
         long TenantMembershipId { get; }
         bool IsTenantOwner { get; }
+        void SetCompanyName(string companyName);
 
         // ====================================================
         // ASSESSMENT CONTEXT
@@ -82,6 +84,7 @@ namespace ViabilityIQ.Application.Interfaces
         void SetActiveTenant(
             long tenantId,
             string tenantName,
+            string companyName,
             string tenantType,
             string subscriptionPlanCode,
             string subscriptionStatus,

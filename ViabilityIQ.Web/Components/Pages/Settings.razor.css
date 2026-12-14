@@ -29,6 +29,33 @@
     align-items: center;
 }
 
+.settings-section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.settings-section-header .settings-section-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-master-import-button {
+    flex-shrink: 0;
+    margin-bottom: 20px;
+}
+
+@media (max-width: 575.98px) {
+    .settings-section-header {
+        gap: 0.5rem;
+    }
+
+    .settings-master-import-button {
+        padding-inline: 0.5rem;
+        font-size: 0.75rem;
+    }
+}
+
 .title-icon {
     color: #000099; /* Layout corporate signature deep blue */
 }

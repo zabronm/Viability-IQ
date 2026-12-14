@@ -137,7 +137,7 @@
                 <span><i class="bi bi-globe2" aria-hidden="true"></i></span>
                 <div>
                     <h3>International settings</h3>
-                    <p>Set the assessment's English locale and single reporting currency. No currency conversion is performed.</p>
+                    <p>Set the assessment's formatting locale and single reporting currency. No currency conversion is performed.</p>
                 </div>
             </header>
             <div class="viq-form-grid viq-form-grid-2">
@@ -147,12 +147,12 @@
                                  Value="@assessmentModel.CultureName"
                                  ValueChanged="@(cultureName => OnCultureChanged(cultureName))"
                                  ValueExpression="() => assessmentModel.CultureName">
-                        @foreach (var locale in AssessmentLocaleOptions.EnglishCultures)
+                        @foreach (var locale in AssessmentLocaleOptions.SupportedCultures)
                         {
                             <option value="@locale.CultureName">@locale.DisplayName</option>
                         }
                     </InputSelect>
-                    <small class="assessment-field-annotation">Controls English date and number conventions for this assessment.</small>
+                    <small class="assessment-field-annotation">Controls date and number conventions for this assessment.</small>
                 </div>
                 <div class="viq-form-field">
                     <label for="assessmentCurrency">Reporting currency</label>
@@ -182,7 +182,7 @@
                 </div>
             </header>
 
-            <div class="viq-form-grid viq-form-grid-2">
+            <div class="viq-form-grid viq-form-grid-2 assessment-period-fields">
                 <div class="viq-form-field">
                     <label for="startDate">Assessment start date <span class="viq-required">*</span></label>
                     <input type="date" id="startDate" class="viq-form-control"

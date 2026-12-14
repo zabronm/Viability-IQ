@@ -224,7 +224,7 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                         "Only Monthly Estimates is currently available for Manufacturing assessments.");
                 }
 
-                var locale = AssessmentLocaleOptions.EnglishCultures
+                var locale = AssessmentLocaleOptions.SupportedCultures
                     .FirstOrDefault(option => option.CultureName == assessmentEntity.CultureName);
                 if (locale is null
                     || !AssessmentLocaleOptions.CurrencyCodes.Contains(
@@ -236,7 +236,7 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                         StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException(
-                        "Select a supported English country/format locale and reporting currency.");
+                        "Select a supported country/format locale and reporting currency.");
                 }
 
                 if (!isCreate)
@@ -260,6 +260,29 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
             if (entity is ITenantEntity tenantEntity)
             {
                 tenantEntity.TenantId = _sessionService.TenantId;
+            }
+
+            if (entity is Client client)
+            {
+                if (isCreate)
+                {
+                    client.CreatedBranchId = scope?.Context.BranchId;
+                }
+                else if (existingAudit is not null)
+                {
+                    client.CreatedBranchId = existingAudit.CreatedBranchId;
+                }
+            }
+            else if (entity is Business business)
+            {
+                if (isCreate)
+                {
+                    business.CreatedBranchId = scope?.Context.BranchId;
+                }
+                else if (existingAudit is not null)
+                {
+                    business.CreatedBranchId = existingAudit.CreatedBranchId;
+                }
             }
 
             if (entity is IAuditableEntity auditable)
@@ -534,6 +557,7 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                           AND grantRecord.Active = 1
                           AND grantRecord.CanView = 1
                     )
+                    OR ({BuildClientBusinessReadScope(alias)})
                 )
                 """,
             ScopeKind.AssessmentChild => $"""
@@ -628,12 +652,43 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
         parameters.Add("TenantId", context.TenantId);
         parameters.Add("UserId", context.UserId);
         parameters.Add("MembershipId", context.MembershipId);
+        parameters.Add("BranchId", context.BranchId);
         parameters.Add("CanReadAll", context.CanReadAllOperationalRecords);
         parameters.Add("CanWriteAll", context.CanWriteAllOperationalRecords);
         parameters.Add("CanWriteScoped", context.CanWriteScopedOperationalRecords);
+        parameters.Add("CanReadBranch", context.CanReadBranchClientBusinessRecords);
+        parameters.Add("CanReadRegion", context.CanReadRegionalClientBusinessRecords);
         parameters.Add("EntityType", entityType ?? typeof(T).Name);
         return parameters;
     }
+
+    private static string BuildClientBusinessReadScope(string alias) =>
+        IsClientOrBusiness()
+            ? $"""
+              (@CanReadBranch = 1 AND {alias}.[CreatedBranchId] = @BranchId)
+              OR
+              (
+                  @CanReadRegion = 1
+                  AND EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.tblBranch recordBranch
+                      INNER JOIN dbo.tblBranch currentBranch
+                          ON currentBranch.BranchId = @BranchId
+                         AND currentBranch.TenantId = @TenantId
+                         AND currentBranch.Active = 1
+                      WHERE recordBranch.BranchId = {alias}.[CreatedBranchId]
+                        AND recordBranch.TenantId = @TenantId
+                        AND recordBranch.Active = 1
+                        AND currentBranch.ProvinceId IS NOT NULL
+                        AND recordBranch.ProvinceId = currentBranch.ProvinceId
+                  )
+              )
+              """
+            : "1 = 0";
+
+    private static bool IsClientOrBusiness() =>
+        typeof(T) == typeof(Client) || typeof(T) == typeof(Business);
 
     private async Task EnsureCreateScopeAsync(
         IDbConnection connection,
@@ -646,6 +701,16 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
         {
             throw new UnauthorizedAccessException(
                 $"You are not permitted to create {typeof(T).Name} records.");
+        }
+
+        if (scope.Context.RoleCodes.Contains(TenantRoleCodes.RegionalManager)
+            && entity is not Client
+            && entity is not Business
+            && entity is not Assessment
+            && ReadLongProperty(entity, "AssessmentId") is null)
+        {
+            throw new UnauthorizedAccessException(
+                "Regional Managers may create client and business records and assessments, but not tenant setup records.");
         }
 
         if (scope.Kind != ScopeKind.AssessmentChild)
@@ -688,6 +753,10 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
         var auditColumns = typeof(IAuditableEntity).IsAssignableFrom(typeof(T))
             ? "e.[CreatedBy], e.[CreatedDate]"
             : "CAST(NULL AS BIGINT) AS CreatedBy, CAST(NULL AS DATETIME2) AS CreatedDate";
+        if (IsClientOrBusiness())
+        {
+            auditColumns += ", e.[CreatedBranchId]";
+        }
         var sql = $"""
             SELECT TOP (1) {auditColumns}
             FROM {GetQuotedTableName()} e
@@ -979,6 +1048,29 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
         long entityId,
         TenantAccessContext context)
     {
+        var recordScope = entityType is TenantRecordTypes.Client or TenantRecordTypes.Business
+            ? $"""
+              OR (@CanReadBranch = 1 AND referenceRecord.CreatedBranchId = @BranchId)
+              OR
+              (
+                  @CanReadRegion = 1
+                  AND EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.tblBranch recordBranch
+                      INNER JOIN dbo.tblBranch currentBranch
+                          ON currentBranch.BranchId = @BranchId
+                         AND currentBranch.TenantId = @TenantId
+                         AND currentBranch.Active = 1
+                      WHERE recordBranch.BranchId = referenceRecord.CreatedBranchId
+                        AND recordBranch.TenantId = @TenantId
+                        AND recordBranch.Active = 1
+                        AND currentBranch.ProvinceId IS NOT NULL
+                        AND recordBranch.ProvinceId = currentBranch.ProvinceId
+                  )
+              )
+              """
+            : "1 = 0";
         var sql = $"""
             SELECT COUNT_BIG(1)
             FROM [{table}] referenceRecord
@@ -1000,6 +1092,7 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
                         AND grantRecord.Active = 1
                         AND grantRecord.CanView = 1
                   )
+                  OR ({recordScope})
               );
             """;
         var count = await connection.ExecuteScalarAsync<long>(
@@ -1019,7 +1112,6 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
             {
                 ["AssessmentTypeId"] = ("tblAssessmentType", "AssessmentTypeId"),
                 ["AssetCategoryId"] = ("tblAssetCategory", "AssetCategoryId"),
-                ["AssetTypeId"] = ("tblAssetType", "AssetTypeId"),
                 ["BankId"] = ("tblBank", "BankId"),
                 ["BusinessCategoryId"] = ("tblBusinessCategories", "BusinessCategoryId"),
                 ["BusinessSectorId"] = ("tblBusinessSector", "BusinessSectorId"),
@@ -1165,5 +1257,6 @@ public class GenericDataRepository<T> : IGenericDataRepository<T> where T : clas
     {
         public long? CreatedBy { get; init; }
         public DateTime? CreatedDate { get; init; }
+        public long? CreatedBranchId { get; init; }
     }
 }

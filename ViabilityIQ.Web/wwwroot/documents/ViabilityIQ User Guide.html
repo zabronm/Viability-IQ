@@ -493,11 +493,12 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <tr><th>Role</th><th>Typical responsibility</th></tr>
         <tr><td>Tenant Owner</td><td>Protected highest-level tenant role; subscription, security, user management and full operational oversight.</td></tr>
         <tr><td>Tenant Administrator</td><td>User, role, Region, Site and operational administration without replacing the protected owner.</td></tr>
-        <tr><td>Site Manager</td><td>Manages authorised operational records within assigned Site scope. The internal security code may retain the historical Branch Manager name.</td></tr>
-        <tr><td>Viewer</td><td>Read-only access to permitted records and reports.</td></tr>
-        <tr><td>Billing Manager</td><td>Subscription and billing duties; this role alone does not grant operational assessment access.</td></tr>
+        <tr><td>Site Manager (Branch Manager)</td><td>Can view Client and Business records created at the assigned Site. Can edit or delete another user's record only when explicitly granted; own records remain manageable.</td></tr>
+        <tr><td>Regional Manager</td><td>Can view Client and Business records across Sites in the assigned Region and manage records and assessments they create. Cannot view other Regions or edit/delete another user's record without an explicit grant.</td></tr>
+        <tr><td>Viewer</td><td>Tenant-wide read-only access to operational records and reports.</td></tr>
+        <tr><td>Billing Manager</td><td>Subscription and billing duties only; this role alone does not grant operational assessment access.</td></tr>
     </table>
-    <p>A user may hold more than one role. Access is the combined result of tenant membership, membership status, subscription status, Site context, roles and any explicit record grants. Assign the least privilege needed.</p>
+    <p>A user may hold more than one role. Tenant Owners and Tenant Administrators retain tenant-wide operational access. Access is the combined result of active tenant membership, subscription status, Site/Region context, roles and explicit record grants. Assign the least privilege needed.</p>
 
     <h2 id="manage-users">2.3 Adding and managing users</h2>
     <ol>
@@ -518,6 +519,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li><strong>Default Site</strong> determines the user’s normal operating context. Confirm it after saving and after the user signs in again.</li>
         <li><strong>Derived Region</strong> comes from the Site and must not be independently changed to create a mismatched allocation.</li>
         <li><strong>Tenant ownership</strong> prevents a Region or Site from another Tenant being assigned to the membership.</li>
+        <li><strong>Client and Business records</strong> are normally owned by the user who created them and associated with that user's Site. Site and Regional Manager visibility follows the scopes described above; an explicit record grant can allow another user to edit or delete a specific record.</li>
         <li><strong>Explicit grants</strong> may permit View, Edit or Delete for selected records but never override tenant isolation.</li>
     </ul>
 
@@ -549,6 +551,9 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <tr><td>Loan Types</td><td>Classify overdraft, vehicle, mortgage, asset-finance and other facilities.</td></tr>
         <tr><td>Banks/Funders</td><td>Maintain banks, government institutions, international funders and other finance providers.</td></tr>
     </table>
+    <h3>Importing master data</h3>
+    <p>Use <strong>Import Master Data</strong> beside the System Settings heading to import supported lists from CSV or Excel workbooks. Choose the data type, upload a file, map its columns to the requested fields, then validate and review the preview. The template links are all available to download without first changing the selected data type. Imports support Clients and Businesses as well as the available classification, funder, expense and loan lists.</p>
+    <p>Business imports must map the business to an existing Client. The Client field links the business to its owner/contact; it is separate from the creating user's Site, which determines record access scope. Duplicate master records are skipped. If some rows are invalid, select <strong>Skip invalid rows and import valid records</strong> to keep the valid rows; required-field or lookup problems must be corrected or mapped before those rows can import. Review the on-page result and success toast before leaving.</p>
 
     <h2 id="clients-businesses">3.3 Creating clients and businesses</h2>
     <h3>Clients</h3>
@@ -560,9 +565,10 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     <h3>Businesses</h3>
     <ol>
         <li>Open <strong>Settings &gt; Businesses</strong>.</li>
-        <li>Add the legal/trading identity and link the correct client, sector and tenant-owned regional information.</li>
+        <li>Add the legal/trading identity and link the correct Client (owner/contact), sector and tenant-owned regional information.</li>
         <li>Save, then open the record to verify the relationship before creating an assessment.</li>
     </ol>
+    <p><strong>Client link and access scope are different:</strong> the Client field (stored as <code>ClientId</code>) identifies the business owner/contact. It does not grant access to the business record; access is based on the creator, Site/Region role and any explicit record grant.</p>
 
     <h2 id="assessment-setup">3.4 Creating and setting up an assessment</h2>
     <ol>
@@ -623,11 +629,11 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     <h2 id="open-assessment">6.1 Opening and navigating an assessment</h2>
     <ol>
         <li>Open <strong>My Assessments</strong>.</li>
-        <li>Select the case number. Confirm the case, business, client and period in the assessment header.</li>
+        <li>Select the case number. Confirm the case, business, client and period in the assessment header. Cashflow Projections also displays the assessment's case number.</li>
         <li>Use the assessment navigation for Assumptions, Dashboards, Assets, Sales/Income, Debtors/Creditors, Stock, Expenses, Loans, VAT, Reports, Sensitivity Analysis and Budgets.</li>
-        <li>Watch the status indicators: a warning means that area has not yet been populated or verified.</li>
+        <li>Watch the status indicators: they refresh after imports and reflect active data. Stock does not show as complete when its active rows contain only zero values.</li>
     </ol>
-    <p>Browser Back, Forward and Refresh can recreate the interactive session. The application restores the active tenant and assessment only after checking access again; always confirm the displayed case before continuing.</p>
+    <p>The main content uses one page scrollbar; the navigation pane can scroll independently when its menu is longer than the screen. Browser Back, Forward and Refresh can recreate the interactive session. The application restores the active tenant and assessment only after checking access again; always confirm the displayed case before continuing.</p>
 
     <h2 id="lifecycle">6.2 Assessment readiness, review and closing</h2>
     <table>
@@ -679,6 +685,8 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     <p><span class="tag">Percentage mode</span> captures ageing shares. <span class="tag">Actual values mode</span> captures known balances and converts them to projection percentages.</p>
     <p>Use assumption notes to record source, date, owner and reasoning. Confirmation records that the baseline was reviewed; it is not a guarantee.</p>
     <div class="note"><strong>Readiness result:</strong> Incomplete means a required item is missing; Ready with warnings means core information exists but advisory issues remain; Ready means minimum automated checks pass.</div>
+    <h3>Importing assessment data</h3>
+    <p>On <strong>Assumptions/Baseline &gt; Import Data</strong>, choose Sales, Expenses, Assets or Stock and download any CSV template without changing the selected import type. Map the source columns and category values, then validate the preview. Select <strong>Skip invalid or duplicate rows and import valid records</strong> to keep valid rows while omitting row-level problems. The separate <strong>Overwrite matching existing records</strong> option replaces one unambiguous matching record; duplicate rows in the uploaded file must still be corrected or skipped. Review the success toast and import summary. Navigation indicators refresh after successful or partial imports.</p>
 
     <h2 id="dashboards">8. Assessment dashboards</h2>
     <p>Dashboards present the live 12-month projection as decision-focused summaries. Review:</p>
@@ -694,7 +702,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     <h2 id="assets">9.1 Asset management</h2>
     <ol>
         <li>Add each asset with its category/type, opening cost, accumulated depreciation, acquisition date/month, depreciation method/rate and active status.</li>
-        <li>Use bulk import only after checking the template, classifications and duplicate risk.</li>
+        <li>For asset imports, map the columns and review the match before confirming. The optional overwrite setting replaces one matching existing asset; resolve ambiguous matches before importing.</li>
         <li>Open asset details to review opening value, monthly movements, depreciation and monthly closing value.</li>
         <li>Add movements such as acquisitions, improvements, disposals or corrections in the month they occur.</li>
         <li>Deactivate an asset only when it should no longer participate in the active projection; retain records needed for history.</li>
@@ -704,12 +712,13 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
 
     <h2 id="sales">9.2 Sales and other income</h2>
     <ol>
-        <li>Create Sales Categories and link the correct income type and product/service category.</li>
+        <li>Set up Product/Service Categories in Settings, then select the applicable categories for the assessment's Sales Categories. Sales category values in the import preview are mapped to these assessment categories.</li>
         <li>Classify true Sales separately from grants, donations, sundry income and disposal proceeds.</li>
         <li>Enter monthly Sales/income for Months 1–12 and save before leaving the page.</li>
         <li>Review category markup/cost basis and cash Sales percentage. Register opening inventory separately for each item in Stock Management.</li>
     </ol>
     <div class="warning"><strong>Classification matters:</strong> only true Sales should drive gross profit, debtors, stock, cost of Sales and break-even calculations. Do not classify a grant or asset disposal as Sales merely to increase revenue.</div>
+    <p>For assessment imports, map source columns and each source category to an existing assessment Sales Category. Use skip mode to import valid rows when other rows are invalid. The optional overwrite setting replaces one matching existing record; duplicates within the uploaded file must still be resolved.</p>
 
     <h2 id="working-capital">9.3 Debtors and creditors management</h2>
     <p>Debtors control when credit Sales become cash. Creditors control when supplier purchases become cash payments.</p>
@@ -727,7 +736,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li>Open <strong>Stock Management</strong>. For Trading, add a stock item; for legacy simplified Manufacturing, add a manufactured product. For current Manufacturing, use the Monthly Estimates input panel.</li>
         <li>For Trading, enter each item's opening balance and monthly purchases, or use the available month-end stock values at cost. For current Manufacturing, enter raw-material opening quantity/value, monthly purchase quantity/value and month-end quantity; then enter opening and month-end WIP and finished-goods values for each Sales Category.</li>
         <li>For legacy simplified Manufacturing, enter standard production cost per unit and planned production units for Months 1–12. This legacy method is not the current detailed manufacturing workflow.</li>
-        <li>Save the source records. Opening Stock in Opening Balances is read-only: it totals active Trading stock items, or, for current Manufacturing, raw-material opening value plus opening WIP and finished goods. Do not enter that total again.</li>
+        <li>Save the source records. Opening Stock in Opening Balances is read-only: it totals active Trading stock items, or, for current Manufacturing, raw-material opening value plus opening WIP and finished goods. Do not enter that total again. When importing a matching stock item, you can explicitly choose to overwrite the existing record; the match uses the assessment Sales Category and item description.</li>
         <li>For current Manufacturing, confirm the opening and monthly inventory estimates, including intentional zero values. Review projection alerts for missing balances or reconciliation differences. For Trading and legacy simplified Manufacturing, review projected closing stock and stock-shortfall alerts.</li>
     </ol>
     <div class="note"><strong>Trading:</strong> closing inventory rolls forward from opening stock plus monthly purchases less estimated cost of Sales. Category markup is used where available, otherwise the configured fallback cost-of-sales assumption is used.</div>
@@ -738,7 +747,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
     <ol>
         <li>Select standard expense items or create authorised master data first.</li>
         <li>Enter monthly amounts, VAT treatment, recurrence and applicable increase timing. For Manufacturing — Simplified, record actual production spending here; the unit cost on the stock page is for inventory valuation only.</li>
-        <li>Use bulk entry/import carefully and review every mapped item before saving.</li>
+        <li>For imports, map each file column and category/type, then review the preview. If an imported expense item is not in the tenant's preset list, keep it as an assessment-specific name; this does not add it to shared master data. The optional overwrite setting replaces one matching existing expense line, but does not automatically overwrite a near-duplicate.</li>
         <li>If applicable, mark the director-wages expense line as director wages. This marker is optional for readiness. Keep known recurring costs explicit; do not hide them in contingency. Only one active expense line per assessment can carry this marker.</li>
     </ol>
     <p><strong>Service assessments:</strong> mark actual monthly direct service-cost lines in Expenses. The projection uses those tagged lines first. The Assumptions cost-of-sales percentage is used only when there are no tagged direct-cost lines; this is an estimate and appears as a warning. Review the classification to avoid omitting direct costs or counting the same cost twice.</p>
@@ -751,7 +760,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li>Distinguish principal repayments from interest: principal reduces the liability; interest affects expense and cash.</li>
         <li>Record new facilities in the correct month so proceeds and repayment timing are not shifted.</li>
     </ol>
-    <p>The Opening Balances page shows the total opening balance from active loans. Use the Loans and Repayments page to review loan profiles and their monthly repayment schedule; after saving a loan or schedule, wait for the save confirmation and check that the list reflects the change.</p>
+    <p>The Opening Balances page shows the total opening balance from active loans. Use the Loans and Repayments page to review loan profiles and their monthly repayment schedule; after saving a loan or schedule, the success toast appears and the list refreshes to show the saved record.</p>
 
     <h2 id="vat">9.7 VAT management</h2>
     <p>The VAT workspace combines taxable Sales, purchases/stock and VAT-bearing expenses to estimate output VAT, input VAT and settlement. In Manufacturing — Simplified, the standard unit cost is only an inventory valuation input; production input VAT must be recorded through VAT-bearing Expenses, not inferred from finished-goods value.</p>
@@ -880,7 +889,7 @@ footer { margin-top: 40px; padding-top: 15px; border-top: 1px solid var(--border
         <li>Mark Complete and verify the completion status.</li>
     </ol>
 
-    <footer>Viability.IQ — Complete User Guide — November 2026</footer>
+    <footer>Viability.IQ — Complete User Guide — December 2026</footer>
 </main>
 </div>
 

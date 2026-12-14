@@ -15,6 +15,7 @@ public sealed class TenantService : ITenantService
         TenantRoleCodes.Owner,
         TenantRoleCodes.Administrator,
         TenantRoleCodes.BranchManager,
+        TenantRoleCodes.RegionalManager,
         TenantRoleCodes.Viewer,
         TenantRoleCodes.BillingManager
     ];
@@ -336,6 +337,7 @@ public sealed class TenantService : ITenantService
             SELECT
                 t.TenantId,
                 t.TenantName,
+                COALESCE(company.CompanyName, '') AS CompanyName,
                 t.TenantType,
                 p.PlanCode,
                 s.Status AS SubscriptionStatus,
@@ -346,6 +348,9 @@ public sealed class TenantService : ITenantService
                 m.IsOwner
             FROM tblTenantMembership m
             INNER JOIN tblTenant t ON t.TenantId = m.TenantId
+            LEFT JOIN tblCompany company
+                ON company.TenantId = t.TenantId
+               AND company.Active = 1
             INNER JOIN tblTenantSubscription s
                 ON s.TenantId = t.TenantId AND s.Active = 1
             INNER JOIN tblSubscriptionPlan p
@@ -438,6 +443,7 @@ public sealed class TenantService : ITenantService
         TenantRoleCodes.Owner => "Tenant Owner",
         TenantRoleCodes.Administrator => "Tenant Administrator",
         TenantRoleCodes.BranchManager => "Branch Manager",
+        TenantRoleCodes.RegionalManager => "Regional Manager",
         TenantRoleCodes.BillingManager => "Billing Manager",
         _ => "Viewer"
     };
@@ -447,6 +453,7 @@ public sealed class TenantService : ITenantService
         TenantRoleCodes.Owner => "Owns the tenant and controls all tenant settings.",
         TenantRoleCodes.Administrator => "Manages tenant users, setup, and operational records.",
         TenantRoleCodes.BranchManager => "Manages a branch and performs assessment review responsibilities.",
+        TenantRoleCodes.RegionalManager => "Views client and business records across sites in the assigned region and manages regional assessments.",
         TenantRoleCodes.BillingManager => "Manages subscription and billing settings.",
         _ => "Views authorised tenant records."
     };

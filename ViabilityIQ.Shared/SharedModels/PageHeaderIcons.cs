@@ -6,9 +6,9 @@
         Dashboards,
         Assessments,
         Assessment,
-        ClientsBusinesses,
         Businesses,
         ClientTypes,
+        ClientsBusinesses,
         Contacts,
         Communication,
         Settings,
@@ -38,6 +38,7 @@
         Budgets,
         Home,
         Sensitivity,
+        AssessmentHistory,
     }
 
     public static class PageHeaderIcons
@@ -55,11 +56,11 @@
             PageType.Assessment => "bi bi-pin-angle-fill",
             PageType.Account => "bi bi-person-vcard-fill",
             PageType.Communication => "bi bi-bell-fill",
-            PageType.ClientsBusinesses => "bi bi-buildings",
             PageType.Businesses => "bi bi-buildings",
             PageType.Contacts => "bi bi-person-lines-fill",
             PageType.Help => "bi bi-question-circle-fill",
             PageType.Suggestions => "bi bi-person-raised-hand",
+            PageType.ClientsBusinesses => "bi bi-pin-angle-fill",
             PageType.Loans => "bi bi-umbrella-fill",
             PageType.Creditors => "bi bi-incognito",
             PageType.Debtors => "bi bi-briefcase",
@@ -83,6 +84,7 @@
             PageType.ExpenseTypes => "bi bi-palette2",   
             PageType.Budgets => "bi bi-calculator",
             PageType.Sensitivity => "bi bi-binoculars-fill",
+            PageType.AssessmentHistory => "bi bi-clock-history",
 
             _ => "bi bi-circle"
         };

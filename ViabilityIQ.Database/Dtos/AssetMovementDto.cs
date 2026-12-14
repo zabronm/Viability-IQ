@@ -37,11 +37,6 @@ namespace ViabilityIQ.Application.Dtos
         /// </summary>
         public string? AssetName { get; set; }
 
-        /// <summary>
-        /// Asset type for display
-        /// </summary>
-        public string? AssetType { get; set; }
-
         // ====================================================
         // MOVEMENT DATA - Direct from Model
         // ====================================================

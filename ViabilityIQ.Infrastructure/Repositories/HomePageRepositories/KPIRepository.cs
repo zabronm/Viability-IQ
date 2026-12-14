@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using ViabilityIQ.Application.Interfaces.HomePageInterfaces;
 using ViabilityIQ.Infrastructure.DbFactory;
 using ViabilityIQ.Infrastructure.Repositories.HomePageRepositories;
+using ViabilityIQ.Shared.SharedModels;
 using ViabilityIQ.Web.Models.Dashboard;
 
 
@@ -43,15 +44,15 @@ namespace ViabilityIQ.Infrastructure.Repositories.HomePageRepositories
                 var query = @"
                     SELECT
                         COUNT(*) AS TotalAssessments,
-                        SUM(CASE WHEN StatusId = 1 THEN 1 ELSE 0 END) AS DraftAssessments,
-                        SUM(CASE WHEN StatusId = 2 THEN 1 ELSE 0 END) AS InProgressAssessments,
-                        SUM(CASE WHEN StatusId = 3 THEN 1 ELSE 0 END) AS ReadyForReviewAssessments,
-                        SUM(CASE WHEN ProgressPercentage >= 100 AND StatusId <> 4 THEN 1 ELSE 0 END) AS ProjectionReadyAssessments,
-                        SUM(CASE WHEN StatusId = 4 THEN 1 ELSE 0 END) AS CompletedAssessments,
-                        SUM(CASE WHEN StatusId IN (2, 3) THEN 1 ELSE 0 END) AS ActiveAssessments,
+                        COUNT(CASE WHEN StatusId = @DraftStatusId THEN 1 END) AS DraftAssessments,
+                        COUNT(CASE WHEN StatusId = @InProgressStatusId THEN 1 END) AS InProgressAssessments,
+                        COUNT(CASE WHEN StatusId = @ReadyForReviewStatusId THEN 1 END) AS ReadyForReviewAssessments,
+                        COUNT(CASE WHEN ProgressPercentage >= 100 AND StatusId <> @CompletedStatusId THEN 1 END) AS ProjectionReadyAssessments,
+                        COUNT(CASE WHEN StatusId = @CompletedStatusId THEN 1 END) AS CompletedAssessments,
+                        COUNT(CASE WHEN StatusId IN (@InProgressStatusId, @ReadyForReviewStatusId) THEN 1 END) AS ActiveAssessments,
                         0 AS ActiveAssessmentsChange,
                         0 AS CompletedAssessmentsChange,
-                        SUM(CASE WHEN StatusId = 3 THEN 1 ELSE 0 END) AS PendingReviews,
+                        COUNT(CASE WHEN StatusId = @ReadyForReviewStatusId THEN 1 END) AS PendingReviews,
                         0 AS PendingReviewsChange,
                         COUNT(*) AS YourWorkload,
                         0 AS YourWorkloadChange,
@@ -65,7 +66,14 @@ namespace ViabilityIQ.Infrastructure.Repositories.HomePageRepositories
                 using var connection = _dbConnectionFactory.CreateConnection();
                 var kpiMetrics = await connection.QueryFirstOrDefaultAsync<KPIMetricsModel>(
             query,
-            new { UserId = userId }
+            new
+            {
+                UserId = userId,
+                DraftStatusId = (int)AssessmentLifecycleStatus.Draft,
+                InProgressStatusId = (int)AssessmentLifecycleStatus.InProgress,
+                ReadyForReviewStatusId = (int)AssessmentLifecycleStatus.ReadyForReview,
+                CompletedStatusId = (int)AssessmentLifecycleStatus.Completed
+            }
         );
 
                 _logger.LogInformation("KPI metrics retrieved for userId: {UserId}", userId);

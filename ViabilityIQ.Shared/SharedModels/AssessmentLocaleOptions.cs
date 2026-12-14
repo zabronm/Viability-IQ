@@ -10,21 +10,21 @@ public sealed record AssessmentLocaleOption(
 
 public static class AssessmentLocaleOptions
 {
-    public static IReadOnlyList<AssessmentLocaleOption> EnglishCultures { get; } =
-        BuildEnglishCultures();
+    public static IReadOnlyList<AssessmentLocaleOption> SupportedCultures { get; } =
+        BuildSupportedCultures();
 
     public static IReadOnlyList<string> CurrencyCodes { get; } =
-        EnglishCultures
+        SupportedCultures
             .Select(option => option.DefaultCurrencyCode)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(code => code, StringComparer.Ordinal)
+            .OrderByDescending(code => string.Equals(code, "ZAR", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(code => code, StringComparer.Ordinal)
             .ToArray();
 
-    private static IReadOnlyList<AssessmentLocaleOption> BuildEnglishCultures()
+    private static IReadOnlyList<AssessmentLocaleOption> BuildSupportedCultures()
     {
         var options = new List<AssessmentLocaleOption>();
-        foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures)
-                     .Where(item => item.Name.StartsWith("en-", StringComparison.OrdinalIgnoreCase)))
+        foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
         {
             try
             {
@@ -38,7 +38,7 @@ public static class AssessmentLocaleOptions
                 options.Add(new(
                     culture.Name,
                     region.TwoLetterISORegionName,
-                    $"{region.EnglishName} (English - {culture.Name})",
+                    $"{region.EnglishName} ({culture.DisplayName} - {culture.Name})",
                     region.ISOCurrencySymbol));
             }
             catch (ArgumentException)
@@ -50,7 +50,8 @@ public static class AssessmentLocaleOptions
         return options
             .GroupBy(option => option.CultureName, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
-            .OrderBy(option => option.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(option => string.Equals(option.CultureName, "en-ZA", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(option => option.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 }

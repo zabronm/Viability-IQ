@@ -7,7 +7,7 @@
 @inherits Microsoft.AspNetCore.Components.ComponentBase
 
 <div class="p-0 position-relative">
-    <PageHeading _pageTitle="Clients" CurrentPage="PageType.Contacts" _pageHeading="Client Contacts" />
+    <PageHeading _pageTitle="Clients &amp; Businesses" CurrentPage="PageType.Contacts" _pageHeading="Clients &amp; Businesses" />
 
     <main class="p-3 bg-white mt-2 mb-4" style="border-radius:8px;">
         <div class="my-0">
@@ -19,6 +19,7 @@
                                   @ref="clientTable"
                                   ServerData="LoadClientPageAsync"
                                   DefaultSortField="@nameof(ClientDto.Client)"
+                                  RowCssClassSelector="GetClientRowClass"
                                   ItemName="Client"
                                   Columns="@tableColumns"
                                   IsLoading="@loadingStateActive"
@@ -31,7 +32,134 @@
                                   OnLoadError="HandleTableLoadError"
                                   OnPrintList="ExecutePrintFormatProcess"
                                   OnExportExcelList="ExecuteExcelExportProcess"
-                                  OnEmailList="ExecuteEmailDistributionProcess" />
+                                  OnEmailList="ExecuteEmailDistributionProcess"
+                                  ShowExpand="true"
+                                  IsExpanded="IsClientExpanded"
+                                  OnExpandToggle="ToggleClientBusinessesAsync">
+                <RowDetailsTemplate Context="client">
+                    <div class="client-business-details">
+                        <div class="client-business-details-heading">
+                            <div>
+                                <h3>Businesses owned by @client.Client</h3>
+                                <p>These businesses are linked to this client record.</p>
+                            </div>
+                            <button type="button" class="viq-button viq-button-primary client-business-add-button"
+                                    @onclick="() => HandleBusinessFormExecutionAsync(client.ClientId, 0)">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                                <span>Add business</span>
+                            </button>
+                        </div>
+
+                        @if (loadingBusinessClientIds.Contains(client.ClientId))
+                        {
+                            <div class="client-business-message" role="status">
+                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                Loading businesses…
+                            </div>
+                        }
+                        else if (businessLoadErrors.TryGetValue(client.ClientId, out var loadError))
+                        {
+                            <div class="client-business-message text-danger" role="alert">
+                                <span>@loadError</span>
+                                <button type="button" class="btn btn-link btn-sm"
+                                        @onclick="() => LoadClientBusinessesAsync(client.ClientId)">
+                                    Retry
+                                </button>
+                            </div>
+                        }
+                        else if (businessesByClient.TryGetValue(client.ClientId, out var businesses))
+                        {
+                            @if (businesses.Count == 0)
+                            {
+                                <div class="client-business-empty">
+                                    No businesses are linked yet. Add the client's first business here.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm client-business-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Business</th>
+                                                <th>Code</th>
+                                                <th>Sector</th>
+                                                <th>Registration</th>
+                                                <th>Status</th>
+                                                <th class="text-end">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var business in businesses)
+                                            {
+                                                <tr @key="business.BusinessId">
+                                                    <td>
+                                                        <span>@business.BusinessName</span>
+                                                        @if (business.HasAssessments)
+                                                        {
+                                                            <span class="client-business-indicators">
+                                                                @if (business.HasCompletedAssessment)
+                                                                {
+                                                                    <i class="bi bi-clipboard2-check-fill client-business-assessment-completed"
+                                                                       title="@business.CompletedAssessmentTooltip"
+                                                                       role="img"
+                                                                       aria-label="@business.CompletedAssessmentTooltip"></i>
+                                                                    @if (business.IsLastAssessmentHealthy is bool isHealthy)
+                                                                    {
+                                                                        <i class="bi @(isHealthy ? "bi-check-circle-fill client-business-health-good" : "bi-x-circle-fill client-business-health-bad")"
+                                                                           title="@business.HealthTooltip"
+                                                                           role="img"
+                                                                           aria-label="@business.HealthTooltip"></i>
+                                                                    }
+                                                                }
+                                                                else
+                                                                {
+                                                                    <i class="bi bi-circle-fill client-business-assessment-pending"
+                                                                       title="Assessment exists, but none have been completed"
+                                                                       role="img"
+                                                                       aria-label="Assessment exists, but none have been completed"></i>
+                                                                }
+                                                            </span>
+                                                        }
+                                                    </td>
+                                                    <td>@(business.BusinessCode ?? "—")</td>
+                                                    <td>@(business.BusinessSectorName ?? "—")</td>
+                                                    <td>
+                                                        @if (business.Registered)
+                                                        {
+                                                            <span>Registered</span>
+                                                        }
+                                                        @if (business.VATRegistered)
+                                                        {
+                                                            <span class="ms-1 badge text-bg-info">VAT</span>
+                                                        }
+                                                        @if (!business.Registered && !business.VATRegistered)
+                                                        {
+                                                            <span>Not registered</span>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        <span class="zdt-status-badge @(business.Active ? "badge-approved" : "badge-rejected")">
+                                                            @(business.Active ? "Active" : "Inactive")
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="zdt-row-button edit"
+                                                                title="Edit @business.BusinessName"
+                                                                @onclick="() => HandleBusinessFormExecutionAsync(client.ClientId, business.BusinessId)">
+                                                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        }
+                    </div>
+                </RowDetailsTemplate>
+            </ZabDataTableAdvanced>
         </div>
     </main>
 

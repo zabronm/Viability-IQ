@@ -1,4 +1,4 @@
-ALTER VIEW [dbo].[vw_assessment_assets_list]
+ALTER VIEW [dbo].[vw_assessment_asset_list]
 WITH SCHEMABINDING
 AS
 SELECT 
@@ -19,11 +19,9 @@ SELECT
     ac.[BalanceSheetSection],
     
     -- ====================================================
-    -- TYPE FIELDS
+    -- CATEGORY DEFAULTS
     -- ====================================================
-    a.[AssetTypeId],
-    at.[TypeName] AS [AssetTypeName],
-    at.[DefaultDepreciationRate],
+    ac.[DefaultDepreciationRate],
     
     -- ====================================================
     -- OPENING BALANCE
@@ -37,7 +35,7 @@ SELECT
     -- ====================================================
     a.[ClosingBalanceValue],
     a.[ClosingAccumulatedDepreciation],
-    (a.[ClosingBalanceValue] - a.[ClosingAccumulatedDepreciation]) AS [ClosingNetValue],
+    (a.[ClosingBalanceValue] - a.[ClosingAccumulatedDepreciation]) AS [ClosingNetBookValue],
     
     -- ====================================================
     -- DEPRECIATION
@@ -79,7 +77,6 @@ SELECT
 
 FROM [dbo].[tblAssessmentAssets] a
 LEFT JOIN [dbo].[tblAssetCategory] ac ON a.[AssetCategoryId] = ac.[AssetCategoryId]
-LEFT JOIN [dbo].[tblAssetType] at ON a.[AssetTypeId] = at.[AssetTypeId]
 WHERE a.[Active] = 1;
 GO
 

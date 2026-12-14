@@ -198,6 +198,7 @@ public sealed class TenantAuthorizationService : ITenantAuthorizationService
             roleCodes.Add(TenantRoleCodes.Owner);
         var isAdministrator = roleCodes.Contains(TenantRoleCodes.Administrator);
         var isBranchManager = roleCodes.Contains(TenantRoleCodes.BranchManager);
+        var isRegionalManager = roleCodes.Contains(TenantRoleCodes.RegionalManager);
         var isViewer = roleCodes.Contains(TenantRoleCodes.Viewer);
 
         return new TenantAccessContext
@@ -208,14 +209,16 @@ public sealed class TenantAuthorizationService : ITenantAuthorizationService
             BranchId = rows[0].BranchId,
             BranchName = rows[0].BranchName,
             RoleCodes = roleCodes,
-            CanReadAllOperationalRecords = isOwner || isAdministrator,
+            CanReadAllOperationalRecords = isOwner || isAdministrator || isViewer,
             CanWriteAllOperationalRecords = isOwner || isAdministrator,
             CanReadScopedOperationalRecords =
-                isOwner || isAdministrator || isBranchManager || isViewer,
+                isOwner || isAdministrator || isBranchManager || isRegionalManager,
             CanWriteScopedOperationalRecords =
-                isOwner || isAdministrator || isBranchManager,
+                isOwner || isAdministrator || isBranchManager || isRegionalManager,
             CanDeleteScopedOperationalRecords =
-                isOwner || isAdministrator || isBranchManager
+                isOwner || isAdministrator || isBranchManager,
+            CanReadBranchClientBusinessRecords = isBranchManager,
+            CanReadRegionalClientBusinessRecords = isRegionalManager
         };
     }
 

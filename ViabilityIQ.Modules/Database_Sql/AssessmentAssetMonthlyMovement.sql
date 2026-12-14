@@ -185,7 +185,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName] AS AssetType,
     ac.[CategoryName] AS AssetCategory,
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -202,8 +201,7 @@ SELECT
     amm.[Month_1_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[tblAssessmentAssets] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[tblAssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[tblAssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[tblAssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -211,7 +209,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -221,8 +218,7 @@ SELECT
     amm.[Month_2_GrossValue], amm.[Month_2_AccumulatedDepreciation], amm.[Month_2_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -230,7 +226,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -240,8 +235,7 @@ SELECT
     amm.[Month_3_GrossValue], amm.[Month_3_AccumulatedDepreciation], amm.[Month_3_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -249,7 +243,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -259,8 +252,7 @@ SELECT
     amm.[Month_4_GrossValue], amm.[Month_4_AccumulatedDepreciation], amm.[Month_4_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -268,7 +260,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -278,8 +269,7 @@ SELECT
     amm.[Month_5_GrossValue], amm.[Month_5_AccumulatedDepreciation], amm.[Month_5_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -287,7 +277,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -297,8 +286,7 @@ SELECT
     amm.[Month_6_GrossValue], amm.[Month_6_AccumulatedDepreciation], amm.[Month_6_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -306,7 +294,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -316,8 +303,7 @@ SELECT
     amm.[Month_7_GrossValue], amm.[Month_7_AccumulatedDepreciation], amm.[Month_7_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -325,7 +311,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -335,8 +320,7 @@ SELECT
     amm.[Month_8_GrossValue], amm.[Month_8_AccumulatedDepreciation], amm.[Month_8_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -344,7 +328,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -354,8 +337,7 @@ SELECT
     amm.[Month_9_GrossValue], amm.[Month_9_AccumulatedDepreciation], amm.[Month_9_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -363,7 +345,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -373,8 +354,7 @@ SELECT
     amm.[Month_10_GrossValue], amm.[Month_10_AccumulatedDepreciation], amm.[Month_10_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -382,7 +362,6 @@ SELECT
     amm.[AssessmentAssetId],
     amm.[AssessmentId],
     aa.[AssetName],
-    at.[TypeName],
     ac.[CategoryName],
     aa.[OpeningBalanceValue],
     aa.[OpeningAccumulatedDepreciation],
@@ -392,8 +371,7 @@ SELECT
     amm.[Month_11_GrossValue], amm.[Month_11_AccumulatedDepreciation], amm.[Month_11_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId]
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId]
 
 UNION ALL
 
@@ -411,8 +389,7 @@ SELECT
     amm.[Month_12_GrossValue], amm.[Month_12_AccumulatedDepreciation], amm.[Month_12_NetBookValue]
 FROM [dbo].[AssetMonthlyMovement] amm
 INNER JOIN [dbo].[AssessmentAsset] aa ON amm.[AssessmentAssetId] = aa.[AssessmentAssetId]
-LEFT JOIN [dbo].[AssetType] at ON aa.[AssetTypeId] = at.[AssetTypeId]
-LEFT JOIN [dbo].[AssetCategory] ac ON at.[AssetCategoryId] = ac.[AssetCategoryId];
+LEFT JOIN [dbo].[AssetCategory] ac ON aa.[AssetCategoryId] = ac.[AssetCategoryId];
 
 GO
 

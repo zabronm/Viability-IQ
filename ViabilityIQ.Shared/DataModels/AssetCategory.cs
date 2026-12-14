@@ -19,6 +19,9 @@ namespace ViabilityIQ.Shared.DataModels
         public string CategoryName { get; set; } = string.Empty;       
         public int DisplayOrder { get; set; }
         public bool IsCurrentAsset { get; set; }  // TRUE for current, FALSE for non-current
+        public decimal DefaultDepreciationRate { get; set; }
+        public int? DefaultUsefulLifeYears { get; set; }
+        public bool IsDepreciable { get; set; } = true;
         public string? BalanceSheetSection { get; set; }  // For balance sheet grouping
 
         public bool Active { get; set; } = true;

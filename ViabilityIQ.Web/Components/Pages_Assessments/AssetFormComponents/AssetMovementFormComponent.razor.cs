@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using ViabilityIQ.Application.Interfaces;
-using ViabilityIQ.Infrastructure.Repositories;
 using ViabilityIQ.Shared.DataModels;
 using ViabilityIQ.Shared.FinancialModels;
 using ViabilityIQ.Shared.SharedModels;
@@ -32,10 +31,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
         private IAssetMovementCalculationService MovementCalculationService { get; set; } = default!;
 
         [Inject]
-        private IGenericDataRepository<AssetType> AssetClassRepository { get; set; } = default!;
-
-        [Inject]
-        private MasterDataService MasterDataService { get; set; } = default!;
+        private IGenericDataRepository<AssetCategory> AssetCategoryRepository { get; set; } = default!;
 
         [Inject]
         private ZabOffCanvasService? zabCanvasService { get; set; }
@@ -66,8 +62,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
         // ====================================================
         private AssessmentAssetMovement MovementModel = new();
         private AssessmentAsset? Asset;
-        private AssetType? AssetClassModel;
-        private string? AssetClassName;
+        private string? AssetClassificationName;
         private string? AssetCategoryName;
         private List<AssetMovementMonthlySummaryDto> MonthlySummary = new();
         private bool IsSubmitting { get; set; }
@@ -107,45 +102,25 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
                     {
                         Logger?.LogDebug("Asset loaded: {AssetName}", Asset.AssetName);
 
-                        // ✅ Load Asset Class using repository
-                        try
+                        if (Asset.AssetCategoryId is long assetCategoryId)
                         {
-                            var assetTypes = await AssetClassRepository.GetAllAsync(ac => ac.AssetTypeId == Asset.AssetTypeId);
-                            AssetClassModel = assetTypes?.FirstOrDefault();
-
-                            if (AssetClassModel != null)
+                            var category = await AssetCategoryRepository.GetByIdAsync(assetCategoryId);
+                            if (category is not null)
                             {
-                                AssetClassName = AssetClassModel.TypeName;
-                                Logger?.LogDebug("Asset Class loaded: {AssetClassName}", AssetClassName);
-
-                                // ✅ Load Asset Category from AssetType model using MasterDataService
-                                try
-                                {
-                                    AssetCategoryName = await MasterDataService.LookAsync<string>(
-                                        "tblAssetCategory",
-                                        "AssetCategoryName",
-                                        "AssetCategoryId",
-                                        AssetClassModel.AssetCategoryId);
-
-                                    Logger?.LogDebug("Asset Category loaded: {AssetCategoryName}", AssetCategoryName);
-                                }
-                                catch (Exception ex)
-                                {
-                                    Logger?.LogWarning(ex, "Error loading Asset Category for AssetCategoryId {AssetCategoryId}",
-                                        AssetClassModel.AssetCategoryId);
-                                    AssetCategoryName = "N/A";
-                                }
+                                AssetClassificationName = category.IsCurrentAsset
+                                    ? "Current Asset"
+                                    : "Non-current Asset";
+                                AssetCategoryName = category.CategoryName;
                             }
                             else
                             {
-                                AssetClassName = "N/A";
+                                AssetClassificationName = "N/A";
                                 AssetCategoryName = "N/A";
                             }
                         }
-                        catch (Exception ex)
+                        else
                         {
-                            Logger?.LogWarning(ex, "Error loading Asset Type for AssetTypeId {AssetTypeId}", Asset.AssetTypeId);
-                            AssetClassName = "N/A";
+                            AssetClassificationName = "N/A";
                             AssetCategoryName = "N/A";
                         }
                     }

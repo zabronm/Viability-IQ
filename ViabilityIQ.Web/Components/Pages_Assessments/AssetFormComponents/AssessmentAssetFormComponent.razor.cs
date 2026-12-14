@@ -22,6 +22,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
         // INJECTED DEPENDENCIES
         // ====================================================
         [Inject]        private IGenericDataRepository<AssessmentAsset> DataRepository { get; set; } = default!;
+        [Inject]        private IGenericDataRepository<AssetCategory> AssetCategoryRepository { get; set; } = default!;
         [Inject]        private IGenericDataRepository<AssessmentAssetMovement> MovementRepository { get; set; } = default!;
         [Inject]        private IAssetMovementCalculationService? movementCalculationService { get; set; }
         [Inject]        private IFinancialCalculationsEngine? financialCalculationsEngine { get; set; }        
@@ -47,6 +48,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
         // PRIVATE FIELDS - FORM DATA
         // ====================================================
         private AssessmentAsset FormModel = new();
+        private List<AssetCategory> AssetCategories = new();
         private string EstimatedMontlyDepreciation => DisplayUtility.FormatCurrency(
             (FormModel.OpeningBalanceValue * FormModel.DepreciationRate / 100m) / 12m,
             sessionService?.CurrencyCode,
@@ -61,12 +63,34 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
             try
             {
                 await LoadAsset();
+                AssetCategories = (await AssetCategoryRepository.GetAllAsync())
+                    .Where(category => category.Active
+                        || category.AssetCategoryId == FormModel.AssetCategoryId)
+                    .ToList();
             }
             catch (Exception ex)
             {
                 Logger?.LogError(ex, "Error loading asset for AssessmentAssetId {AssessmentAssetId}", AssessmentAssetId);
                 _Toast?.ShowError($"Error loading asset: {ex.Message}", "Error");
             }
+        }
+
+        private Task OnAssetCategoryChangedAsync(long? assetCategoryId)
+        {
+            FormModel.AssetCategoryId = assetCategoryId;
+            var category = AssetCategories.FirstOrDefault(item => item.AssetCategoryId == assetCategoryId);
+            if (category is null)
+                return Task.CompletedTask;
+
+            FormModel.IsCurrentAsset = category.IsCurrentAsset;
+            FormModel.IsDepreciable = category.IsDepreciable;
+            FormModel.DepreciationRate = category.IsDepreciable
+                ? category.DefaultDepreciationRate
+                : 0m;
+            FormModel.UsefulLifeYears = category.DefaultUsefulLifeYears;
+            FormModel.DepreciationMethod = category.IsDepreciable ? "Straight-Line" : null;
+            StateHasChanged();
+            return Task.CompletedTask;
         }
 
 
@@ -114,7 +138,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
                         AcquisitionStartMonth = 0,  // Default: Pre-existing
                         OpeningBalanceValue = 0,
                         OpeningAccumulatedDepreciation = 0,
-                        DepreciationRate = 10,  // Default 10% per year
+                        DepreciationRate = 0,
                         DepreciationMethod = "Straight-Line",
                         IsDepreciable = true,
                         IsTangible = true,
@@ -309,7 +333,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
                 AcquisitionStartMonth = 0,
                 OpeningBalanceValue = 0,
                 OpeningAccumulatedDepreciation = 0,
-                DepreciationRate = 10,
+                DepreciationRate = 0,
                 DepreciationMethod = "Straight-Line",
                 IsDepreciable = true,
                 IsTangible = true,
@@ -331,6 +355,12 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.AssetFormComponents
                 {
                     _Toast?.ShowError("Asset name is required", "Validation Error");
                     Logger?.LogWarning("Validation failed: Asset name is empty");
+                    return false;
+                }
+
+                if (FormModel.AssetCategoryId is not > 0)
+                {
+                    _Toast?.ShowError("Asset category is required", "Validation Error");
                     return false;
                 }
 

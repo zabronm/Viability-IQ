@@ -12,6 +12,8 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents.Settin
 public partial class DebtorsCreditorsComponent
 {
     [Inject] private IGenericDataRepository<DebtorsCreditorsProfile> ProfileRepository { get; set; } = default!;
+    [Inject] private IGenericDataRepository<Assessment> AssessmentRepository { get; set; } = default!;
+    [Inject] private IGenericDataRepository<Business> BusinessRepository { get; set; } = default!;
     [Inject] private MasterDataService ViqCrudService { get; set; } = default!;
     [Inject] private ILogger<DebtorsCreditorsComponent> Logger { get; set; } = default!;
     [Inject] private ISessionService? sessionService { get; set; }
@@ -67,10 +69,23 @@ public partial class DebtorsCreditorsComponent
 
         try
         {
-            debtorsCreditorsModel = await ViqCrudService.GetSingleAsync<DebtorsCreditorsProfile>(
+            var savedProfile = await ViqCrudService.GetSingleAsync<DebtorsCreditorsProfile>(
                 "tblAssessmentDebtorsCreditorsProfile",
-                new { AssessmentId })
-                ?? CreateDefaultProfile();
+                new { AssessmentId });
+
+            if (savedProfile is null)
+            {
+                debtorsCreditorsModel = CreateDefaultProfile();
+                var assessment = await AssessmentRepository.GetByIdAsync(AssessmentId);
+                var business = assessment is null
+                    ? null
+                    : await BusinessRepository.GetByIdAsync(assessment.BusinessId);
+                debtorsCreditorsModel.IncludeVAT = business?.IsVATRegistered ?? false;
+            }
+            else
+            {
+                debtorsCreditorsModel = savedProfile;
+            }
 
             debtorsCreditorsModel.AssessmentId = AssessmentId;
 

@@ -196,32 +196,61 @@ namespace ViabilityIQ.Infrastructure.Repositories
                 await _tenantAuthorizationService.GetAccessContextAsync(cancellationToken));
         }
 
-        private static string BuildScopePredicate(ScopeMetadata metadata) => $"""
-            EXISTS
-            (
-                SELECT 1
-                FROM [{metadata.BackingTable}] scopeRecord
-                WHERE scopeRecord.[{metadata.KeyField}] =
-                      sourceRecord.[{metadata.KeyField}]
-                  AND scopeRecord.TenantId = @TenantId
-                  AND
+        private static string BuildScopePredicate(ScopeMetadata metadata)
+        {
+            var clientBusinessScope = metadata.EntityType is TenantRecordTypes.Client
+                or TenantRecordTypes.Business
+                ? """
+                  OR (@CanReadBranch = 1 AND scopeRecord.CreatedBranchId = @BranchId)
+                  OR
                   (
-                      @CanReadAll = 1
-                      OR scopeRecord.CreatedBy = @UserId
-                      OR EXISTS
+                      @CanReadRegion = 1
+                      AND EXISTS
                       (
                           SELECT 1
-                          FROM tblTenantRecordGrant grantRecord
-                          WHERE grantRecord.TenantId = @TenantId
-                            AND grantRecord.TenantMembershipId = @MembershipId
-                            AND grantRecord.EntityType = '{metadata.EntityType}'
-                            AND grantRecord.EntityId = scopeRecord.[{metadata.KeyField}]
-                            AND grantRecord.Active = 1
-                            AND grantRecord.CanView = 1
+                          FROM dbo.tblBranch recordBranch
+                          INNER JOIN dbo.tblBranch currentBranch
+                              ON currentBranch.BranchId = @BranchId
+                             AND currentBranch.TenantId = @TenantId
+                             AND currentBranch.Active = 1
+                          WHERE recordBranch.BranchId = scopeRecord.CreatedBranchId
+                            AND recordBranch.TenantId = @TenantId
+                            AND recordBranch.Active = 1
+                            AND currentBranch.ProvinceId IS NOT NULL
+                            AND recordBranch.ProvinceId = currentBranch.ProvinceId
                       )
                   )
-            )
-            """;
+                  """
+                : "OR 1 = 0";
+
+            return $"""
+                EXISTS
+                (
+                    SELECT 1
+                    FROM [{metadata.BackingTable}] scopeRecord
+                    WHERE scopeRecord.[{metadata.KeyField}] =
+                          sourceRecord.[{metadata.KeyField}]
+                      AND scopeRecord.TenantId = @TenantId
+                      AND
+                      (
+                          @CanReadAll = 1
+                          OR scopeRecord.CreatedBy = @UserId
+                          OR EXISTS
+                          (
+                              SELECT 1
+                              FROM tblTenantRecordGrant grantRecord
+                              WHERE grantRecord.TenantId = @TenantId
+                                AND grantRecord.TenantMembershipId = @MembershipId
+                                AND grantRecord.EntityType = '{metadata.EntityType}'
+                                AND grantRecord.EntityId = scopeRecord.[{metadata.KeyField}]
+                                AND grantRecord.Active = 1
+                                AND grantRecord.CanView = 1
+                          )
+                          {clientBusinessScope}
+                      )
+                )
+                """;
+        }
 
         private static DynamicParameters BuildScopeParameters(
             TenantAccessContext context,
@@ -241,7 +270,10 @@ namespace ViabilityIQ.Infrastructure.Repositories
             parameters.Add("TenantId", context.TenantId);
             parameters.Add("UserId", context.UserId);
             parameters.Add("MembershipId", context.MembershipId);
+            parameters.Add("BranchId", context.BranchId);
             parameters.Add("CanReadAll", context.CanReadAllOperationalRecords);
+            parameters.Add("CanReadBranch", context.CanReadBranchClientBusinessRecords);
+            parameters.Add("CanReadRegion", context.CanReadRegionalClientBusinessRecords);
         }
 
         private static readonly IReadOnlyDictionary<string, ScopeMetadata> ScopeRegistry =

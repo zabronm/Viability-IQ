@@ -26,8 +26,6 @@ public sealed class DDLookupService : IDDLookupService
                 "tblBusinessCategories", "BusinessCategoryId", "BusinessCategoryName"),
             [DDLookupEnums.AssetCategories] = Global(
                 "tblAssetCategory", "AssetCategoryId", "CategoryName"),
-            [DDLookupEnums.AssetTypes] = Global(
-                "tblAssetType", "AssetTypeId", "TypeName"),
             [DDLookupEnums.ClientCategories] = Global(
                 "tblClientCategories", "ClientCategoryId", "ClientCategoryName"),
             [DDLookupEnums.ProductServiceCategories] = Global(
@@ -197,25 +195,54 @@ public sealed class DDLookupService : IDDLookupService
         return assessmentId;
     }
 
-    private static string BuildDirectTenantPredicate(LookupMetadata metadata) => $"""
-        sourceRecord.TenantId = @TenantId
-        AND
-        (
-            @CanReadAll = 1
-            OR sourceRecord.CreatedBy = @UserId
-            OR EXISTS
+    private static string BuildDirectTenantPredicate(LookupMetadata metadata)
+    {
+        var clientBusinessScope = metadata.EntityType is TenantRecordTypes.Client
+            or TenantRecordTypes.Business
+            ? """
+              OR (@CanReadBranch = 1 AND sourceRecord.CreatedBranchId = @BranchId)
+              OR
+              (
+                  @CanReadRegion = 1
+                  AND EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.tblBranch recordBranch
+                      INNER JOIN dbo.tblBranch currentBranch
+                          ON currentBranch.BranchId = @BranchId
+                         AND currentBranch.TenantId = @TenantId
+                         AND currentBranch.Active = 1
+                      WHERE recordBranch.BranchId = sourceRecord.CreatedBranchId
+                        AND recordBranch.TenantId = @TenantId
+                        AND recordBranch.Active = 1
+                        AND currentBranch.ProvinceId IS NOT NULL
+                        AND recordBranch.ProvinceId = currentBranch.ProvinceId
+                  )
+              )
+              """
+            : "OR 1 = 0";
+
+        return $"""
+            sourceRecord.TenantId = @TenantId
+            AND
             (
-                SELECT 1
-                FROM tblTenantRecordGrant grantRecord
-                WHERE grantRecord.TenantId = @TenantId
-                  AND grantRecord.TenantMembershipId = @MembershipId
-                  AND grantRecord.EntityType = '{metadata.EntityType}'
-                  AND grantRecord.EntityId = sourceRecord.[{metadata.IdField}]
-                  AND grantRecord.Active = 1
-                  AND grantRecord.CanView = 1
+                @CanReadAll = 1
+                OR sourceRecord.CreatedBy = @UserId
+                OR EXISTS
+                (
+                    SELECT 1
+                    FROM tblTenantRecordGrant grantRecord
+                    WHERE grantRecord.TenantId = @TenantId
+                      AND grantRecord.TenantMembershipId = @MembershipId
+                      AND grantRecord.EntityType = '{metadata.EntityType}'
+                      AND grantRecord.EntityId = sourceRecord.[{metadata.IdField}]
+                      AND grantRecord.Active = 1
+                      AND grantRecord.CanView = 1
+                )
+                {clientBusinessScope}
             )
-        )
-        """;
+            """;
+    }
 
     private static string BuildAssessmentPredicate() => """
         EXISTS
@@ -250,7 +277,10 @@ public sealed class DDLookupService : IDDLookupService
         parameters.Add("TenantId", context.TenantId);
         parameters.Add("UserId", context.UserId);
         parameters.Add("MembershipId", context.MembershipId);
+        parameters.Add("BranchId", context.BranchId);
         parameters.Add("CanReadAll", context.CanReadAllOperationalRecords);
+        parameters.Add("CanReadBranch", context.CanReadBranchClientBusinessRecords);
+        parameters.Add("CanReadRegion", context.CanReadRegionalClientBusinessRecords);
     }
 
     private static LookupMetadata Global(

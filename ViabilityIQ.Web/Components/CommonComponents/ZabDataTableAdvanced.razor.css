@@ -321,9 +321,23 @@
     background: #fbfcfd;
 }
 
+.zdt-data-row.client-has-active-assessments > td {
+    background: #e4e9f1;
+    color: #35558e;
+    font-weight: 700;
+}
+
+.zdt-data-row.client-has-active-assessments > td:first-child {
+    box-shadow: inset 4px 0 var(--zdt-marble);
+}
+
 .zdt-data-row:hover {
     background: #f1f5fb;
     box-shadow: inset 3px 0 var(--zdt-marble);
+}
+
+.zdt-data-row.client-has-active-assessments:hover > td {
+    background: #d7e0ef;
 }
 
 .zdt-data-row.clickable {
@@ -337,6 +351,44 @@
     border-bottom: 1px solid #e5ebef;
     color: #334155;
     vertical-align: middle;
+}
+
+.zdt-expand-header {
+    width: 2.8rem;
+}
+
+.zdt-expand-cell {
+    width: 2.8rem;
+    padding: .25rem !important;
+    border-bottom: 1px solid #e5ebef;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.zdt-expand-button {
+    display: inline-grid;
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    place-items: center;
+    border: 1px solid #d5dee5;
+    border-radius: .35rem;
+    background: #fff;
+    color: #53677d;
+}
+
+.zdt-expand-button:hover,
+.zdt-expand-button:focus-visible {
+    border-color: #9db0d9;
+    background: #edf2fb;
+    color: #294b87;
+}
+
+.zdt-row-details > td {
+    padding: 0;
+    border-bottom: 1px solid #dbe4ea;
+    background: #f7f9fc;
+    white-space: normal;
 }
 
 .zdt-cell-icon {

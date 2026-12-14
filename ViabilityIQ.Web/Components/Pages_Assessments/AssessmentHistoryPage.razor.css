@@ -1,61 +1,35 @@
 .assessment-history {
-    color: #29485c;
+    color: #34495e;
     padding-bottom: 1.5rem;
 }
 
-.history-hero,
 .history-card {
-    border: 1px solid #dce6eb;
-    border-radius: .65rem;
+    border: 1px solid #dee2e6;
+    border-radius: .5rem;
     background: #fff;
-    box-shadow: 0 2px 8px rgba(48, 73, 91, .07);
+    box-shadow: 0 1px 4px rgba(33, 37, 41, .06);
 }
 
-.history-hero {
+.history-content {
+    border-radius: 6px;
+}
+
+.history-intro {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: .5rem 0 .75rem;
-    padding: 1rem 1.2rem;
-}
-
-.history-hero > div:first-child > span,
-.history-eyebrow {
-    color: #0b817c;
-    font-size: .68rem;
-    font-weight: 800;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-}
-
-.history-hero h1 {
-    margin: .15rem 0;
-    color: #25465b;
-    font-size: 1.35rem;
-    font-weight: 700;
-}
-
-.history-hero p {
-    margin: 0;
-    color: #6b7f8c;
+    gap: .55rem;
+    padding: .65rem .8rem;
+    border: 1px solid #b6effb;
+    border-radius: .375rem;
+    background: #cff4fc;
+    color: #055160;
     font-size: .85rem;
 }
 
-.history-case {
-    display: grid;
-    gap: .15rem;
-    min-width: 10rem;
-    padding: .6rem .8rem;
-    border: 1px solid #e2ecef;
-    border-radius: .5rem;
-    background: #f7fbfb;
-}
-
-.history-case small,
-.history-count {
-    color: #6b7f8c;
-    font-size: .75rem;
+.history-eyebrow {
+    color: #14877f;
+    font-size: .7rem;
+    font-weight: 700;
 }
 
 .history-card {
@@ -79,7 +53,7 @@
 
 .history-card-heading h2 {
     margin: .15rem 0 0;
-    color: #29485c;
+    color: #34495e;
     font-size: 1.05rem;
     font-weight: 700;
 }
@@ -88,7 +62,7 @@
     padding: .25rem .55rem;
     border-radius: 2rem;
     background: #eef7f6;
-    color: #0b7274;
+    color: #146c66;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -110,8 +84,8 @@
 
 .history-table thead th,
 .comparison-table thead th {
-    background: #f3f8f8;
-    color: #486474;
+    background: #f1f3f5;
+    color: #495057;
     font-size: .72rem;
     font-weight: 750;
     white-space: nowrap;
@@ -130,7 +104,7 @@
 
 .history-card .form-label {
     margin-bottom: .25rem;
-    color: #486474;
+    color: #495057;
     font-size: .78rem;
     font-weight: 650;
 }
@@ -151,7 +125,7 @@
     display: grid;
     flex: 1 1 16rem;
     gap: .25rem;
-    color: #486474;
+    color: #495057;
     font-size: .75rem;
     font-weight: 650;
 }
@@ -159,15 +133,15 @@
 .comparison-caption {
     margin: 1rem 0 .6rem;
     padding: .65rem .8rem;
-    border-left: 3px solid #0b817c;
-    background: #f4faf9;
-    color: #526b79;
+    border-left: 3px solid #198754;
+    background: #f1f8f4;
+    color: #495057;
     font-size: .84rem;
 }
 
 .history-subheading {
     margin: .8rem 0 .45rem;
-    color: #29485c;
+    color: #34495e;
     font-size: .9rem;
     font-weight: 700;
 }
@@ -178,13 +152,3 @@
     }
 }
 
-@media (max-width: 560px) {
-    .history-hero {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .history-case {
-        width: 100%;
-    }
-}

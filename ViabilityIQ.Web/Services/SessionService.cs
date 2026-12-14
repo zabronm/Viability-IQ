@@ -36,6 +36,7 @@ namespace ViabilityIQ.Web.Services
         private long _provinceId;
         private long _tenantId;
         private string _tenantName = string.Empty;
+        private string _companyName = string.Empty;
         private string _tenantType = string.Empty;
         private string _subscriptionPlanCode = string.Empty;
         private string _subscriptionStatus = string.Empty;
@@ -52,11 +53,24 @@ namespace ViabilityIQ.Web.Services
         public long ProvinceId => _provinceId;
         public long TenantId => _tenantId;
         public string TenantName => _tenantName;
+        public string CompanyName => _companyName;
         public string TenantType => _tenantType;
         public string SubscriptionPlanCode => _subscriptionPlanCode;
         public string SubscriptionStatus => _subscriptionStatus;
         public long TenantMembershipId => _tenantMembershipId;
         public bool IsTenantOwner => _isTenantOwner;
+
+        public void SetCompanyName(string companyName)
+        {
+            var resolvedCompanyName = string.IsNullOrWhiteSpace(companyName) ? _tenantName : companyName;
+            if (string.Equals(_companyName, resolvedCompanyName, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _companyName = resolvedCompanyName;
+            NotifyStateChanged();
+        }
 
         // ====================================================
         // ASSESSMENT CONTEXT
@@ -167,6 +181,7 @@ namespace ViabilityIQ.Web.Services
         public void SetActiveTenant(
             long tenantId,
             string tenantName,
+            string companyName,
             string tenantType,
             string subscriptionPlanCode,
             string subscriptionStatus,
@@ -177,6 +192,7 @@ namespace ViabilityIQ.Web.Services
         {
             _tenantId = tenantId;
             _tenantName = tenantName ?? string.Empty;
+            _companyName = string.IsNullOrWhiteSpace(companyName) ? _tenantName : companyName;
             _tenantType = tenantType ?? string.Empty;
             _subscriptionPlanCode = subscriptionPlanCode ?? string.Empty;
             _subscriptionStatus = subscriptionStatus ?? string.Empty;
@@ -325,6 +341,7 @@ namespace ViabilityIQ.Web.Services
             _provinceId = 0;
             _tenantId = 0;
             _tenantName = string.Empty;
+            _companyName = string.Empty;
             _tenantType = string.Empty;
             _subscriptionPlanCode = string.Empty;
             _subscriptionStatus = string.Empty;

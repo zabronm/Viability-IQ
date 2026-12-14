@@ -16,6 +16,14 @@
             </button>
         </div>
 
+        @if (!string.IsNullOrWhiteSpace(SessionService.CompanyName))
+        {
+            <div class="main-tenant-name" title="@SessionService.CompanyName">
+                <i class="bi bi-building" aria-hidden="true"></i>
+                <span>@SessionService.CompanyName</span>
+            </div>
+        }
+
         <div class="fa-top-bar-right">
             <a class="viq-help-link"
                href="/viq-help"
@@ -33,10 +41,10 @@
                 <i class="bi bi-calendar3 me-1"></i> @DateTime.Now.ToString("dd MMMM yyyy")
             </span>
 
-            @* <button class="action-icon-btn">
+            <button class="action-icon-btn">
                 <i class="bi bi-bell"></i>
                 <span class="notification-indicator"></span>
-            </button> *@
+            </button>
 
             <ProfileDropdownComponent />
         </div>
@@ -58,10 +66,13 @@
                     <span class="viq-nav-count" aria-label="@($"{AssessmentCount} assessments")">@FormatCount(AssessmentCount)</span>
                 </NavLink>
 
-                <NavLink class="fa-nav-item bd-bottom" href="/settings/clients-businesses">
-                    <div class="nav-icon-avatar-round"><i class="bi bi-buildings"></i></div>
+                <NavLink class="fa-nav-item bd-bottom" href="/settings/client-contacts">
+                    <div class="nav-icon-avatar-round"><i class="bi bi-people"></i></div>
                     <span class="strong">Clients &amp; Businesses</span>
-                    <span class="viq-nav-count" aria-label="@($"{ClientCount} clients and {BusinessCount} businesses")">@FormatCount(ClientCount + BusinessCount)</span>
+                    <span class="viq-nav-count"
+                          aria-label="@($"{ClientCount} clients and {BusinessCount} businesses")">
+                        @FormatCount(ClientCount + BusinessCount)
+                    </span>
                 </NavLink>
 
                 <NavLink class="fa-nav-item bd-bottom" href="/settings/notifications">
@@ -89,7 +100,7 @@
                     <Authorized>
                         <NavLink class="fa-nav-item bd-bottom" href="/admin/support-consultants">
                             <div class="nav-icon-avatar-round"><i class="bi bi-person-lock"></i></div>
-                            <span class="strong">Consultant Access</span>
+                            <span class="strong">Support Access</span>
                         </NavLink>
                     </Authorized>
                 </AuthorizeView>

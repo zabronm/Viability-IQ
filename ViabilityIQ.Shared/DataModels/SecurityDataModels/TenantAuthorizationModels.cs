@@ -30,4 +30,6 @@ public sealed class TenantAccessContext
     public bool CanReadScopedOperationalRecords { get; init; }
     public bool CanWriteScopedOperationalRecords { get; init; }
     public bool CanDeleteScopedOperationalRecords { get; init; }
+    public bool CanReadBranchClientBusinessRecords { get; init; }
+    public bool CanReadRegionalClientBusinessRecords { get; init; }
 }

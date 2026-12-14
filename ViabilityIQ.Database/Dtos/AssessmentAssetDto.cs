@@ -31,13 +31,6 @@ namespace ViabilityIQ.Application.Dtos
         public string? BalanceSheetSection { get; set; }
 
         // ====================================================
-        // TYPE FIELDS
-        // ====================================================
-        public long AssetTypeId { get; set; }
-        public string? AssetTypeName { get; set; }
-        public decimal DefaultDepreciationRate { get; set; }
-
-        // ====================================================
         // OPENING BALANCE
         // ====================================================
         public decimal OpeningBalanceValue { get; set; }

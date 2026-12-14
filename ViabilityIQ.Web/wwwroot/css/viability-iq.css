@@ -343,6 +343,67 @@ body .sb-sidenav,.nav-link {
     text-align: center;
 }
 
+.viq-app-footer {
+    margin-top: auto;
+    padding: 1.125rem clamp(1rem, 3vw, 2.5rem);
+    color: var(--text-secondary);
+    background: #fff;
+    border: 1px solid var(--border-light);
+    border-bottom: 0;
+    border-radius: 1rem 1rem 0 0;
+    font-family: var(--bs-body-font-family);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.viq-app-footer__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    max-width: 80rem;
+    margin: 0 auto;
+}
+
+.viq-app-footer__legal {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+.viq-app-footer__link {
+    color: #245c86;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.18s ease, text-decoration-color 0.18s ease;
+}
+
+.viq-app-footer .viq-app-footer__link:hover {
+    color: #0a2540;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.15em;
+}
+
+.viq-app-footer__link:focus-visible {
+    border-radius: 0.125rem;
+    outline: 2px solid var(--accent-teal);
+    outline-offset: 3px;
+}
+
+@media (max-width: 40rem) {
+    .viq-app-footer__inner {
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .viq-app-footer__legal {
+        justify-content: center;
+    }
+}
+
 /* Dashboard cards */
 .card-dashboard {
     background: white;

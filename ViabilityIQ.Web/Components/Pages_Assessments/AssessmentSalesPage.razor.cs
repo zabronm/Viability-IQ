@@ -230,7 +230,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
             await zabCanvasService!.ShowAsync(new CanvasRequest
             {
                 Title = "Add Sales Category",
-                Width = 400,
+                Width = 450,
                 ComponentType = typeof(SalesCategoryFormComponent),
                 Parameters = new
                 {

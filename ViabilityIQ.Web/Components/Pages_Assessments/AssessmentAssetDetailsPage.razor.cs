@@ -43,6 +43,8 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
     private string? PendingPrintMode { get; set; }
     private HashSet<long>? ExpandedAssetIdsBeforePrint { get; set; }
     private long? LoadedAssessmentId { get; set; }
+    private readonly SemaphoreSlim _assetLoadGate = new(1, 1);
+    private bool _skipProjectionRefresh;
     private string _searchQuery = string.Empty;
     private long _selectedCategoryId;
 
@@ -90,8 +92,7 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
             {
                 query = query.Where(asset =>
                     asset.AssetName.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    asset.AssetCategoryName.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
-                    asset.AssetTypeName.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase));
+                    asset.AssetCategoryName.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase));
             }
 
             if (SelectedCategoryId > 0)
@@ -157,6 +158,7 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
 
     private async Task LoadAssetsAsync()
     {
+        await _assetLoadGate.WaitAsync();
         try
         {
             IsLoading = true;
@@ -219,6 +221,7 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
         }
         finally
         {
+            _assetLoadGate.Release();
             IsLoading = false;
             await InvokeAsync(StateHasChanged);
         }
@@ -273,7 +276,6 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
             asset.AssetName ?? "Unnamed Asset",
             dto?.AssetCategoryId ?? asset.AssetCategoryId,
             dto?.AssetCategoryName ?? "Uncategorised",
-            dto?.AssetTypeName ?? "Unspecified",
             asset.IsPreExisting,
             asset.AcquisitionStartMonth,
             asset.IsDepreciable,
@@ -517,9 +519,8 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
                 asset.AssessmentAssetId
             });
 
-            await ProjectionStateManager.InvalidateDataAsync("assets", AssessmentId, AssessmentId);
+            await InvalidateAndReloadAssetsAsync();
             Toast.ShowSuccess($"{asset.AssetName} was deactivated.", AppTitle);
-            await LoadAssetsAsync();
         }
         catch (Exception ex)
         {
@@ -533,8 +534,7 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
         if (result.Success)
         {
             Toast.ShowSuccess(result.Message, AppTitle);
-            await LoadAssetsAsync();
-            await ProjectionStateManager.InvalidateDataAsync("assets", AssessmentId, AssessmentId);
+            await InvalidateAndReloadAssetsAsync();
         }
         else if (!result.Cancelled)
         {
@@ -544,10 +544,25 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
 
     private void OnProjectionChanged(object? sender, ProjectionChangedEventArgs args)
     {
-        if (args.AssessmentId == AssessmentId)
+        if (args.AssessmentId == AssessmentId && !_skipProjectionRefresh)
         {
             _ = InvokeAsync(LoadAssetsAsync);
         }
+    }
+
+    private async Task InvalidateAndReloadAssetsAsync()
+    {
+        _skipProjectionRefresh = true;
+        try
+        {
+            await ProjectionStateManager.InvalidateDataAsync("assets", AssessmentId, AssessmentId);
+        }
+        finally
+        {
+            _skipProjectionRefresh = false;
+        }
+
+        await LoadAssetsAsync();
     }
 
     private async Task RenderChartsAsync()
@@ -686,7 +701,6 @@ public partial class AssessmentAssetDetailsPage : ComponentBase, IAsyncDisposabl
         string AssetName,
         long? AssetCategoryId,
         string AssetCategoryName,
-        string AssetTypeName,
         bool IsPreExisting,
         int AcquisitionStartMonth,
         bool IsDepreciable,

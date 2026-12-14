@@ -14,6 +14,7 @@ public partial class ZabDataTableAdvanced<TItem> : IAsyncDisposable
     [Parameter] public bool ShowAdd { get; set; } = true;
     [Parameter] public bool IsRowClickable { get; set; }
     [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public bool ShowExpand { get; set; }
     [Parameter] public bool ShowSecondaryAction { get; set; }
     [Parameter] public string ItemName { get; set; } = "Record";
     [Parameter] public string SearchPlaceholder { get; set; } = "Search records…";
@@ -35,6 +36,9 @@ public partial class ZabDataTableAdvanced<TItem> : IAsyncDisposable
     [Parameter] public EventCallback OnAdd { get; set; }
     [Parameter] public Func<TItem, Task>? OnRowClick { get; set; }
     [Parameter] public Func<TItem, object>? GetRowId { get; set; }
+    [Parameter] public Func<TItem, bool>? IsExpanded { get; set; }
+    [Parameter] public EventCallback<TItem> OnExpandToggle { get; set; }
+    [Parameter] public RenderFragment<TItem>? RowDetailsTemplate { get; set; }
     [Parameter] public Func<TItem, string>? RowCssClassSelector { get; set; }
     [Parameter] public EventCallback<long> OnAddRecordId { get; set; }
     [Parameter] public EventCallback<long> OnEditRecordId { get; set; }
@@ -66,7 +70,7 @@ public partial class ZabDataTableAdvanced<TItem> : IAsyncDisposable
     private bool IsServerMode => ServerData is not null;
     private bool EffectiveLoading => IsLoading || _serverLoading;
     private bool ShowActions => ShowSecondaryAction || ShowDelete || GetRowId is not null;
-    private int ColumnSpan => Columns.Count + (ShowActions ? 1 : 0);
+    private int ColumnSpan => Columns.Count + (ShowActions ? 1 : 0) + (ShowExpand ? 1 : 0);
     private bool HasActiveFilters => _filters.Values.Any(value => !string.IsNullOrWhiteSpace(value));
     private int TotalItemCount => IsServerMode ? _serverTotalCount : FilteredLocalItems.Count;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(TotalItemCount / (double)_pageSize));
@@ -128,12 +132,25 @@ public partial class ZabDataTableAdvanced<TItem> : IAsyncDisposable
         }
     }
 
-    public Task RefreshAsync()
+    public Task RefreshAsync() => RefreshAsyncCore(resetToFirstPage: false, resetSort: false);
+
+    public Task RefreshAndResetAsync() =>
+        RefreshAsyncCore(resetToFirstPage: true, resetSort: true);
+
+    private Task RefreshAsyncCore(bool resetToFirstPage, bool resetSort)
     {
         if (!IsServerMode)
         {
             StateHasChanged();
             return Task.CompletedTask;
+        }
+
+        if (resetToFirstPage)
+            _currentPage = 1;
+        if (resetSort)
+        {
+            _currentSortColumn = null;
+            _sortDescending = DefaultSortDescending;
         }
 
         return LoadServerDataAsync();

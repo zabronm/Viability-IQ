@@ -29,7 +29,8 @@ namespace ViabilityIQ.Shared.DataModels
         public long ProvinceId { get; set; }
         public string? Country { get; set; }  //Use public, free API to get country name
         public string? Postal_Address { get; set; }
-        public string? Postal_CityTown { get; set; }    
+        [StringLength(200, ErrorMessage = "Postal city/town cannot exceed 200 characters.")]
+        public string? Postal_CityTown { get; set; }
         public string? PostalCode { get; set; }
         public string? Telephone { get; set; }
         public string? Mobile { get; set; }

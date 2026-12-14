@@ -15,7 +15,7 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
         [Inject] private ILogger<BusinessFormComponent> Logger { get; set; } = default!;
 
         [Parameter] public long BusinessId { get; set; } = 0;
-        [Parameter] public long? InitialClientId { get; set; }
+        [Parameter] public long ClientId { get; set; } = 0;
 
         private Business businessModel = new();
         private bool isProcessingData = false;
@@ -31,10 +31,6 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
             if (BusinessId == 0)
             {
                 ResetForm();
-                if (InitialClientId is > 0)
-                {
-                    businessModel.ClientId = InitialClientId.Value;
-                }
             }
             else
             {
@@ -117,7 +113,8 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
         {
             businessModel = new Business
             {
-                Active = true
+                Active = true,
+                ClientId = ClientId
             };
             isRowActive = true;
         }

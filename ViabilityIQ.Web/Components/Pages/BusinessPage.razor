@@ -13,12 +13,13 @@
         <div class="my-0">
             <ViqAlertComponent Severity="AlertSeverity" Heading="@AlertHeading" Message="@AlertMessage" AllowDismiss="true" />
         </div>
-        <div class="app-workspace-shell">
+        <div class="app-workspace-shell businesses-grid">
 
             <ZabDataTableAdvanced TItem="BusinessDto"
                                   @ref="businessTable"
                                   ServerData="LoadBusinessPageAsync"
-                                  DefaultSortField="@nameof(BusinessDto.BusinessName)"
+                                  DefaultSortField="@nameof(BusinessDto.BusinessId)"
+                                  DefaultSortDescending="true"
                                   ItemName="Business"
                                   Columns="@tableColumns"
                                   IsLoading="@loadingStateActive"

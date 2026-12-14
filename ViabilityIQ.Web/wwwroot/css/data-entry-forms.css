@@ -104,6 +104,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.assessment-period-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+
 .viq-form-span-2 {
     grid-column: 1 / -1;
 }
@@ -389,6 +394,10 @@
     .viq-form-grid-2,
     .viq-toggle-grid {
         grid-template-columns: 1fr;
+    }
+
+    .assessment-period-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .viq-form-span-2 {

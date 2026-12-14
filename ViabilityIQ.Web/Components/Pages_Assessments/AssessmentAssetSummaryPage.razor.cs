@@ -15,6 +15,8 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments;
 public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposable
 {
     [Inject] private MasterDataService ViqCrudService { get; set; } = default!;
+    [Inject] private IAssetRepository AssetRepository { get; set; } = default!;
+    [Inject] private IAssetMovementCalculationService MovementCalculationService { get; set; } = default!;
     [Inject] private ISessionService? SessionService { get; set; }
     [Inject] private ZabOffCanvasService ZabCanvasService { get; set; } = default!;
     [Inject] private ToastService Toast { get; set; } = default!;
@@ -34,6 +36,8 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
     private bool isAscending = true;
     private long? LoadedAssessmentId { get; set; }
     private List<SummaryAlert> SummaryAlerts { get; set; } = new();
+    private readonly SemaphoreSlim _assetLoadGate = new(1, 1);
+    private bool _skipProjectionRefresh;
 
     private int TotalAssetsCount => FilteredAndSortedAssets.Count();
     private decimal TotalGrossValue => FilteredAndSortedAssets.Sum(x => x.OpeningNetBookValue);
@@ -55,7 +59,6 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
             return currentSortColumn switch
             {
                 "Category" => isAscending ? query.OrderBy(x => x.AssetCategoryName) : query.OrderByDescending(x => x.AssetCategoryName),
-                "Type" => isAscending ? query.OrderBy(x => x.AssetTypeName) : query.OrderByDescending(x => x.AssetTypeName),
                 "OpeningValue" => isAscending ? query.OrderBy(x => x.OpeningNetBookValue) : query.OrderByDescending(x => x.OpeningNetBookValue),
                 "Additions" => isAscending ? query.OrderBy(x => x.TotalAdditions) : query.OrderByDescending(x => x.TotalAdditions),
                 "Disposals" => isAscending ? query.OrderBy(x => x.TotalDisposals) : query.OrderByDescending(x => x.TotalDisposals),
@@ -89,19 +92,46 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
 
     private async Task LoadAndMapAssetsData()
     {
+        await _assetLoadGate.WaitAsync();
         IsLoading = true;
 
         try
         {
-            var result = await ViqCrudService.GetListAsync<AssessmentAssetDto>(
+            var resultTask = ViqCrudService.GetListAsync<AssessmentAssetDto>(
                 "vw_assessment_asset_list",
                 new { AssessmentId },
                 "AssessmentId");
+            var assetsTask = AssetRepository.GetAssessmentAssetsAsync(AssessmentId);
+            var movementsTask = AssetRepository.GetAllAssetMovementsAsync(AssessmentId);
+            await Task.WhenAll(resultTask, assetsTask, movementsTask);
+            var result = await resultTask;
 
             assetsList.Clear();
             if (result != null)
             {
                 assetsList.AddRange(result);
+                var assetsById = (await assetsTask)
+                    .Where(asset => asset.Active)
+                    .ToDictionary(asset => asset.AssessmentAssetId);
+                var movementsByAsset = (await movementsTask)
+                    .Where(movement => movement.Active)
+                    .GroupBy(movement => movement.AssessmentAssetId)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(movement => movement.ModifiedDate).First());
+
+                foreach (var assetDto in assetsList)
+                {
+                    if (!assetsById.TryGetValue(assetDto.AssessmentAssetId, out var asset))
+                    {
+                        continue;
+                    }
+
+                    movementsByAsset.TryGetValue(asset.AssessmentAssetId, out var movement);
+                    movement ??= await MovementCalculationService.InitializeMovementTemplateAsync(asset);
+                    movement = await MovementCalculationService.RecalculateAllMonthsAsync(movement, asset);
+                    assetDto.ClosingNetBookValue = CalculateClosingNetBookValue(asset, movement);
+                }
             }
 
             SummaryAlerts = BuildSummaryAlerts();
@@ -115,12 +145,52 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error loading summary assets for assessment {AssessmentId}", AssessmentId);
-            Toast.ShowError(ex.Message, SessionService?.AppTitle ?? "Viability IQ");
+            Toast.ShowError(ex.Message, SessionService?.AppTitle ?? "Error");
         }
         finally
         {
             IsLoading = false;
+            _assetLoadGate.Release();
         }
+    }
+
+    private static decimal CalculateClosingNetBookValue(
+        AssessmentAsset asset,
+        AssessmentAssetMovement movement)
+    {
+        var previousClosingNetBookValue = asset.OpeningNetBookValue;
+        decimal closingNetBookValue = 0m;
+
+        for (var month = 1; month <= 12; month++)
+        {
+            if (!asset.IsActiveInMonth(month))
+            {
+                continue;
+            }
+
+            var isAcquisitionMonth = asset.IsPreExisting
+                ? month == 1
+                : month == asset.AcquisitionStartMonth;
+            var openingNetBookValue = isAcquisitionMonth
+                ? asset.OpeningNetBookValue
+                : previousClosingNetBookValue;
+            var movementValue = movement.GetMovementValue(month);
+            var movementType = movement.GetMovementType(month);
+            var signedMovementValue = string.IsNullOrWhiteSpace(movementType)
+                ? 0m
+                : movementType switch
+            {
+                "Disposal" => -Math.Abs(movementValue),
+                "Addition" => Math.Abs(movementValue),
+                "Transfer" => 0m,
+                _ => movementValue
+            };
+            closingNetBookValue = movement.GetNetBookValue(month)
+                ?? Math.Max(0m, openingNetBookValue + signedMovementValue - movement.GetDepreciation(month));
+            previousClosingNetBookValue = closingNetBookValue;
+        }
+
+        return closingNetBookValue;
     }
 
     private void SortTable(string columnName)
@@ -163,7 +233,7 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
         catch (JSException ex)
         {
             Logger.LogError(ex, "Could not print the asset summary page");
-            Toast.ShowError("The print preview could not be opened.", SessionService?.AppTitle ?? "Viability IQ");
+            Toast.ShowError("The print preview could not be opened.", SessionService?.AppTitle ?? "Error");
         }
         finally
         {
@@ -289,17 +359,26 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
         {
             if (result.Success)
             {
-                Toast.ShowSuccess(result.Message, SessionService?.AppTitle ?? "Viability IQ");
+                Toast.ShowSuccess(result.Message, SessionService?.AppTitle ?? "Success");
                 if (result.RefreshGrid)
                 {
+                    _skipProjectionRefresh = true;
+                    try
+                    {
+                        await ProjectionStateManager.InvalidateDataAsync("assets", AssessmentId, AssessmentId);
+                    }
+                    finally
+                    {
+                        _skipProjectionRefresh = false;
+                    }
+
                     await LoadAndMapAssetsData();
-                    await ProjectionStateManager.InvalidateDataAsync("assets", AssessmentId, AssessmentId);
                     StateHasChanged();
                 }
             }
             else
             {
-                Toast.ShowError(result.Message, SessionService?.AppTitle ?? "Viability IQ");
+                Toast.ShowError(result.Message, SessionService?.AppTitle ?? "Error");
             }
         }
         catch (Exception ex)
@@ -310,7 +389,7 @@ public partial class AssessmentAssetSummaryPage : ComponentBase, IAsyncDisposabl
 
     private void OnProjectionChanged(object? sender, ProjectionChangedEventArgs args)
     {
-        if (args.AssessmentId == AssessmentId)
+        if (args.AssessmentId == AssessmentId && !_skipProjectionRefresh)
         {
             _ = InvokeAsync(LoadAndMapAssetsData);
         }

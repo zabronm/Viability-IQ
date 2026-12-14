@@ -1,0 +1,370 @@
+@using Microsoft.AspNetCore.Components.Forms
+
+<div class="assessment-import">
+    @if (IsLoading)
+    {
+        <div class="import-notice import-notice-info" role="status">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span>Loading assessment and available categories…</span>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage) && Assessment is null)
+    {
+        <div class="import-notice import-notice-danger" role="alert">@ErrorMessage</div>
+    }
+    else if (Assessment is not null)
+    {
+        <div class="assessment-import-intro">
+            <div class="assessment-import-intro-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+            <div>
+                <h2>Accounting data import</h2>
+                <p>
+                    Import sales, expenses, assets or stock into <strong>@Assessment.CaseNumber</strong>. Preview and validate every row before adding data.
+                    Amounts use <strong>@Assessment.CurrencyCode</strong>; currency conversion is not performed.
+                </p>
+            </div>
+        </div>
+
+        <div class="assessment-import-grid">
+            <section class="import-grid-full">
+                <div class="import-note">
+                    <i class="bi bi-info-circle"></i>
+                    <span>Sales categories are selected for each assessment from active Product/Service Categories in Settings. Map file category names to those selected assessment categories so the correct assessment record is used. Transaction rows are assigned to the assessment's 12 forecast months; skip mode omits invalid or duplicate rows while importing valid rows.</span>
+                </div>
+            </section>
+
+            <section class="import-card import-card-source">
+                <header class="import-card-heading">
+                    <span class="import-step">1</span>
+                    <div>
+                        <h3>Choose data and file</h3>
+                        <p>Select the import type and upload your prepared file.</p>
+                    </div>
+                </header>
+                <div class="import-card-body">
+                    @if (!CanImport)
+                    {
+                        <div class="import-notice import-notice-warning" role="status">
+                            This assessment is completed or archived. Its financial records are read-only.
+                        </div>
+                    }
+                    <div class="import-source-fields">
+                        <div class="mb-3">
+                            <label class="form-label" for="importType">Data to import</label>
+                            <select id="importType" class="form-select" value="@SelectedType" @onchange="OnTypeChanged">
+                                <option value="Sales">Sales</option>
+                                <option value="Expenses">Expenses</option>
+                                <option value="Assets">Assets</option>
+                                <option value="Stock">Stock</option>
+                            </select>
+                        </div>
+                        @if (SelectedType is not "Assets" and not "Stock")
+                        {
+                            <div class="mb-3">
+                                <label class="form-label" for="importShape">File layout</label>
+                                <select id="importShape" class="form-select" value="@SelectedShape" @onchange="OnShapeChanged">
+                                    <option value="Monthly summary">Monthly summary</option>
+                                    <option value="Transactions">Transaction-level rows</option>
+                                </select>
+                            </div>
+                        }
+                        <div class="mb-2">
+                            <label class="form-label" for="importFile">CSV or Excel workbook (.xlsx)</label>
+                            <InputFile id="importFile" accept=".csv,.xlsx" OnChange="HandleFileSelectedAsync"
+                                       disabled="@(IsReadingFile || !CanImport)" />
+                            <small class="form-text text-muted d-block">Maximum file size: 10 MB; maximum data rows: 10,000.</small>
+                        </div>
+                        @if (IsReadingFile)
+                        {
+                            <div class="text-muted small" role="status">Reading file…</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(FileName))
+                        {
+                            <div class="import-selected-file">
+                                <i class="bi bi-file-earmark-check"></i>
+                                <span>Selected: <strong>@FileName</strong> (@ImportTable?.Rows.Count.ToString("N0") rows)</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="import-template-list">
+                        <div class="import-template-heading">
+                            <div>
+                                <h4>CSV templates</h4>
+                                <p>Download one or more templates to prepare separately before importing.</p>
+                            </div>
+                            <i class="bi bi-filetype-csv"></i>
+                        </div>
+                        <a href="/templates/assessment-sales-monthly-template.csv" download>
+                            <span><i class="bi bi-graph-up-arrow"></i>Sales — monthly summary</span><i class="bi bi-download"></i>
+                        </a>
+                        <a href="/templates/assessment-sales-transactions-template.csv" download>
+                            <span><i class="bi bi-receipt"></i>Sales — transactions</span><i class="bi bi-download"></i>
+                        </a>
+                        <a href="/templates/assessment-expenses-monthly-template.csv" download>
+                            <span><i class="bi bi-wallet2"></i>Expenses — monthly summary</span><i class="bi bi-download"></i>
+                        </a>
+                        <a href="/templates/assessment-expenses-transactions-template.csv" download>
+                            <span><i class="bi bi-cart"></i>Expenses — transactions</span><i class="bi bi-download"></i>
+                        </a>
+                        <a href="/templates/assessment-assets-template.csv" download>
+                            <span><i class="bi bi-building"></i>Assets — register</span><i class="bi bi-download"></i>
+                        </a>
+                        <a href="/templates/assessment-stock-template.csv" download>
+                            <span><i class="bi bi-boxes"></i>Stock — opening balances and monthly profile</span><i class="bi bi-download"></i>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section class="import-card import-card-mapping">
+                <header class="import-card-heading">
+                    <span class="import-step">2</span>
+                    <div>
+                        <h3>Map file columns</h3>
+                        <p>Map file columns, match preset categories, and use external expense names as assessment-specific items when needed.</p>
+                    </div>
+                </header>
+                <div class="import-card-body">
+                    @if (ImportTable is null)
+                    {
+                        <div class="import-empty-state">
+                            <i class="bi bi-arrow-left-circle"></i>
+                            <span>Choose a file to map its columns to the assessment fields.</span>
+                        </div>
+                    }
+                    else
+                    {
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Assessment field</th>
+                                            <th scope="col">File column</th>
+                                            <th scope="col">Required</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var field in Fields)
+                                        {
+                                            <tr>
+                                                <th scope="row">@field.Label</th>
+                                                <td>
+                                                    <select class="form-select form-select-sm"
+                                                            value="@GetSelectedColumn(field.Name)"
+                                                            @onchange="args => SetColumnMapping(field.Name, args)">
+                                                        <option value="">Not mapped</option>
+                                                        @foreach (var header in ImportTable.Headers)
+                                                        {
+                                                            <option value="@header">@header</option>
+                                                        }
+                                                    </select>
+                                                </td>
+                                                <td>@(field.Required ? "Yes" : "No")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @foreach (var field in Fields.Where(field => field.Kind == ImportFieldKind.Reference))
+                            {
+                                @if (ColumnMappings.ContainsKey(field.Name)
+                                    && GetReferenceSourceValues(field.Name).Count > 0)
+                                {
+                                    <div class="import-reference-map">
+                                        <h4 class="small fw-semibold mb-2">Map values for @field.Label</h4>
+                                        <div class="row g-2">
+                                            @foreach (var sourceValue in GetReferenceSourceValues(field.Name))
+                                            {
+                                                <div class="col-12 col-md-6">
+                                                    <label class="form-label small mb-1">@sourceValue</label>
+                                                    <select class="form-select form-select-sm"
+                                                            value="@GetReferenceMapping(field.Name, sourceValue)"
+                                                            @onchange="args => SetReferenceMapping(field.Name, sourceValue, args)">
+                                                        @if (field.Name == "ExpenseItemId")
+                                                        {
+                                                            <option value="0">Use “@sourceValue” as an assessment-specific item</option>
+                                                        }
+                                                        else
+                                                        {
+                                                            <option value="0">Choose existing @field.Label…</option>
+                                                        }
+                                                        @foreach (var option in GetReferenceOptions(field.Name))
+                                                        {
+                                                            <option value="@option.Id">@option.Name</option>
+                                                        }
+                                                    </select>
+                                                </div>
+                                            }
+                                        </div>
+                                        @if (field.Name == "ExpenseItemId")
+                                        {
+                                            <small class="text-muted d-block mt-2">
+                                                Unmatched names are saved as text on this assessment and do not change the tenant preset list.
+                                            </small>
+                                        }
+                                    </div>
+                                }
+                            }
+                            <button type="button" class="import-action-secondary"
+                                    @onclick="BuildPreviewAsync" disabled="@(IsValidating || IsSaving || IsRefreshRequired)">
+                                @if (IsValidating)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                }
+                                Validate and preview
+                            </button>
+                    }
+                </div>
+            </section>
+
+            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="import-grid-full"><div class="import-notice import-notice-danger" role="alert">@ErrorMessage</div></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(StatusMessage))
+            {
+                <div class="import-grid-full"><div class="import-notice import-notice-success" role="status">@StatusMessage</div></div>
+            }
+
+            @if (PreparedCount > 0 || ImportIssues.Count > 0)
+            {
+                <section class="import-card import-card-review">
+                    <header class="import-card-heading">
+                        <span class="import-step">3</span>
+                        <div>
+                            <h3>Review import</h3>
+                            <p>@PreparedCount record(s) prepared for this assessment.</p>
+                        </div>
+                    </header>
+                    <div class="import-card-body">
+                        <div class="import-review-actions">
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox" checked="@SkipInvalidRows"
+                                           @onchange="OnSkipInvalidRowsChanged" />
+                                    <span class="form-check-label">Skip invalid or duplicate rows and import valid records</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox" checked="@OverwriteMatchingRecords"
+                                           @onchange="OnOverwriteMatchingRecordsChanged"
+                                           disabled="@(IsValidating || IsSaving || !CanImport)" />
+                                    <span class="form-check-label">Overwrite matching existing records</span>
+                                </label>
+                                @if (SelectedType == StockRecords)
+                                {
+                                    <small class="form-text text-muted">
+                                        Stock matches use the assessment category and item description. Duplicate rows inside the file are still flagged.
+                                    </small>
+                                }
+                                <button type="button" class="btn btn-success"
+                                        @onclick="ImportAsync"
+                                        disabled="@(!CanImportPrepared || IsSaving || !CanImport || IsRefreshRequired)">
+                                    @if (IsSaving)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                    }
+                                    Import records
+                                </button>
+                        </div>
+
+                            @if (ImportIssues.Count > 0)
+                            {
+                                <div class="import-notice @(HasBlockingIssues ? "import-notice-danger" : "import-notice-warning")">
+                                    @if (HasBlockingIssues)
+                                    {
+                                        <strong>Import blocked.</strong>
+                                        <span>Fix global issues or enable skip mode. Row-level issues can be skipped.</span>
+                                    }
+                                    else
+                                    {
+                                        <strong>Invalid and duplicate rows will be skipped.</strong>
+                                        <span>@PreparedCount valid record(s) are ready to import.</span>
+                                    }
+                                </div>
+                                <ul class="mb-0">
+                                    @foreach (var issue in ImportIssues)
+                                    {
+                                        <li>
+                                            @(issue.RowNumber > 0 ? $"Row {issue.RowNumber}: " : string.Empty)@issue.Message
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            @if (SelectedType == "Sales" && PreparedCount > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead><tr><th>Description</th><th>Assessment sales category</th><th class="text-end">12-month total</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var item in SalesRecordsToImport)
+                                            {
+                                                <tr>
+                                                    <td>@item.Description</td>
+                                                    <td>@(AssessmentSalesCategories.FirstOrDefault(category => category.AssessmentSalesCategoryId == item.ProductCategoryId)?.AssessmentSalesCategoryName)</td>
+                                                    <td class="text-end">@FormatAmount(item.MonthlyValues.Sum())</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            else if (SelectedType == "Expenses" && PreparedCount > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead><tr><th>Description</th><th>Expense item</th><th class="text-end">12-month total</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var item in ExpenseRecordsToImport)
+                                            {
+                                                <tr>
+                                                    <td>@item.Description</td>
+                                                    <td>@item.ExpenseItemName</td>
+                                                    <td class="text-end">@FormatAmount(item.MonthlyValues.Sum())</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            else if (SelectedType == "Stock" && PreparedCount > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead><tr><th>Stock item</th><th>Sales category</th><th class="text-end">Opening balance</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var item in StockRecordsToImport)
+                                            {
+                                                <tr>
+                                                    <td>@item.Description</td>
+                                                    <td>@AssessmentSalesCategories.FirstOrDefault(category => category.AssessmentSalesCategoryId == item.AssessmentSalesCategoryId)?.AssessmentSalesCategoryName</td>
+                                                    <td class="text-end">@FormatAmount(item.OpeningBalance)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                            else if (SelectedType == "Assets" && PreparedCount > 0)
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead><tr><th>Asset</th><th>Asset category</th><th class="text-end">Opening value</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var item in AssetRecordsToImport)
+                                            {
+                                                <tr>
+                                                    <td>@item.AssetName</td>
+                                                    <td>@AssetCategories.FirstOrDefault(category => category.AssetCategoryId == item.AssetCategoryId)?.CategoryName</td>
+                                                    <td class="text-end">@FormatAmount(item.OpeningBalanceValue)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>

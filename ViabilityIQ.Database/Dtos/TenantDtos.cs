@@ -38,6 +38,7 @@ public sealed class TenantContextDto
 {
     public long TenantId { get; set; }
     public string TenantName { get; set; } = string.Empty;
+    public string CompanyName { get; set; } = string.Empty;
     public string TenantType { get; set; } = string.Empty;
     public string PlanCode { get; set; } = string.Empty;
     public string SubscriptionStatus { get; set; } = string.Empty;

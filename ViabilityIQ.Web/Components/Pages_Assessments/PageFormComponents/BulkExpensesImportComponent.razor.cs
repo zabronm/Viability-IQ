@@ -28,9 +28,19 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
 
                 var existing = await ViqCrudService!.GetListAsync<AssessmentExpenses>("tblAssessmentExpenses", new { AssessmentId }, "AssessmentId");
 
-                var existingIds = existing.Select(e => e.ExpenseItemId).ToHashSet();
+                var existingIds = existing
+                    .Where(e => e.ExpenseItemId.HasValue)
+                    .Select(e => e.ExpenseItemId!.Value)
+                    .ToHashSet();
+                var existingNames = existing
+                    .Select(e => e.ExpenseItemName)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Select(NormalizeExpenseName)
+                    .ToHashSet();
 
-                AvailableExpenses = expenseItemsList.Where(i => !existingIds.Contains(i.ExpenseItemId))
+                AvailableExpenses = expenseItemsList.Where(i =>
+                                                !existingIds.Contains(i.ExpenseItemId)
+                                                && !existingNames.Contains(NormalizeExpenseName(i.ExpenseItemName)))
                                             .Select(i => new BulkExpenseItem { ExpenseItemId = i.ExpenseItemId, ExpenseItemName = i.ExpenseItemName })
                                             .ToList();
             }
@@ -72,6 +82,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
                     {
                         AssessmentId = AssessmentId,
                         ExpenseItemId = item.ExpenseItemId,
+                        ExpenseItemName = item.ExpenseItemName,
                         blSendToCashBook = item.PostToCashbook,
                         blPercentageOfSalesUsed = item.UsePercentageOfSales,
                         ExpenseTypeId = item.ExpenseTypeId,
@@ -110,6 +121,12 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments.PageFormComponents
             // UI Validation helper
             public bool IsValid => !IsSelected || ExpenseTypeId > 0;
         }
+
+        private static string NormalizeExpenseName(string? name) =>
+            new((name ?? string.Empty)
+                .Where(char.IsLetterOrDigit)
+                .Select(char.ToUpperInvariant)
+                .ToArray());
 
     }
 }

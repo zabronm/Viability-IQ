@@ -22,6 +22,7 @@ public sealed class TenantUserManagementService : ITenantUserManagementService
     [
         TenantRoleCodes.Administrator,
         TenantRoleCodes.BranchManager,
+        TenantRoleCodes.RegionalManager,
         TenantRoleCodes.Viewer,
         TenantRoleCodes.BillingManager
     ];

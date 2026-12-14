@@ -1,0 +1,184 @@
+::deep .client-business-details {
+    margin: .75rem 2.25rem .85rem 3.25rem;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid #d2e0eb;
+    border-left: 4px solid #809fc0;
+    border-radius: .7rem;
+    background: linear-gradient(135deg, #f3f7fb 0%, #edf4f7 100%);
+    box-shadow: 0 .2rem .6rem rgba(39, 67, 94, .08);
+    color: #33475b;
+    font-size: .82rem;
+    line-height: 1.55;
+}
+
+::deep .client-business-details-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .85rem;
+}
+
+::deep .client-business-details-heading h3 {
+    margin: 0;
+    color: #294b6b;
+    font-size: .95rem;
+    font-weight: 700;
+}
+
+::deep .client-business-details-heading p {
+    margin: .25rem 0 0;
+    color: #63788d;
+    font-size: .78rem;
+}
+
+::deep .client-business-details .client-business-add-button {
+    min-height: 2.15rem;
+    padding: .42rem .8rem;
+    border: 1px solid #b8cde0 !important;
+    border-radius: .48rem;
+    background: linear-gradient(135deg, #f7fbff, #e5eff8) !important;
+    box-shadow: 0 .15rem .35rem rgba(47, 82, 116, .12);
+    color: #2e5578 !important;
+    font-size: .78rem;
+    font-weight: 650;
+    transition: background .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+::deep .client-business-details .client-business-add-button:hover {
+    border-color: #91abc5 !important;
+    background: linear-gradient(135deg, #eef6fd, #dceaf6) !important;
+    box-shadow: 0 .35rem .8rem rgba(39, 67, 94, .2);
+    color: #234667 !important;
+    transform: translateY(-1px);
+}
+
+::deep .client-business-details .client-business-add-button:focus-visible {
+    outline: 3px solid rgba(89, 128, 166, .3);
+    outline-offset: 2px;
+}
+
+::deep .client-business-table {
+    margin: 0;
+    border: 1px solid #d7e1e9;
+    border-radius: .48rem;
+    background: #fff;
+    color: #34495e;
+    font-size: .81rem;
+    white-space: normal;
+}
+
+::deep .client-business-table th,
+::deep .client-business-table td {
+    padding: .62rem .72rem;
+    border-color: #e2e9ef;
+    vertical-align: middle;
+}
+
+::deep .client-business-table th {
+    background: #eaf1f6;
+    color: #3a566e;
+    font-size: .73rem;
+    font-weight: 650;
+}
+
+::deep .client-business-table tbody tr:hover {
+    background: #f5f9fc;
+}
+
+::deep .client-business-indicators {
+    display: inline-flex;
+    align-items: center;
+    gap: .38rem;
+    margin-left: .5rem;
+    vertical-align: middle;
+}
+
+::deep .client-business-assessment-completed {
+    color: #477da8;
+    font-size: .88rem;
+}
+
+::deep .client-business-health-good {
+    color: #278254;
+    font-size: .88rem;
+}
+
+::deep .client-business-health-bad {
+    color: #c14949;
+    font-size: .88rem;
+}
+
+::deep .client-business-assessment-pending {
+    color: #d79325;
+    font-size: .56rem;
+}
+
+::deep .client-business-table .zdt-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: .25rem .58rem;
+    border-radius: 999px;
+    background: #edf1f3;
+    color: #536579;
+    font-size: .72rem;
+    font-weight: 650;
+}
+
+::deep .client-business-table .badge-approved {
+    background: #e7f3ed;
+    color: #286247;
+}
+
+::deep .client-business-table .badge-rejected {
+    background: #f7e9e7;
+    color: #91433e;
+}
+
+::deep .client-business-table .zdt-row-button.edit {
+    display: inline-grid;
+    width: 1.9rem;
+    height: 1.9rem;
+    place-items: center;
+    border: 1px solid #c5d5e2;
+    border-radius: .4rem;
+    background: #f1f6fa;
+    color: #3c6282;
+}
+
+::deep .client-business-table .zdt-row-button.edit:hover {
+    border-color: #9ab4cb;
+    background: #e2edf5;
+    box-shadow: 0 .18rem .45rem rgba(39, 67, 94, .14);
+    color: #294b6b;
+}
+
+::deep .client-business-message,
+::deep .client-business-empty {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .8rem .9rem;
+    border: 1px solid #d6e1e9;
+    border-radius: .5rem;
+    background: rgba(255, 255, 255, .8);
+    color: #50677c;
+    font-size: .79rem;
+}
+
+::deep .client-business-empty {
+    display: block;
+    border-style: dashed;
+}
+
+@media (max-width: 700px) {
+    ::deep .client-business-details {
+        margin: .55rem .65rem .7rem;
+        padding: .8rem;
+    }
+
+    ::deep .client-business-details-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

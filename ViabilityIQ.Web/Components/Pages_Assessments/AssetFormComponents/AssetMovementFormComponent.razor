@@ -14,10 +14,10 @@
 
             <!-- Asset Class and Category - Smaller, Muted -->
             <div class="d-flex gap-3 flex-wrap" style="text-transform: capitalize">
-                @if (AssetClassName != null)
+                @if (AssetClassificationName != null)
                 {
                     <small class="text-muted d-block amf-asset-metadata " style="font-variant:small-caps;">
-                        <strong>ASSET CLASS:</strong> @AssetClassName.ToUpper()
+                        <strong>CLASSIFICATION:</strong> @AssetClassificationName.ToUpper()
                     </small>
                 }
                 @if (AssetCategoryName != null)

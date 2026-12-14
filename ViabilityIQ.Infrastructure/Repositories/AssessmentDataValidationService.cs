@@ -15,6 +15,9 @@ namespace ViabilityIQ.Infrastructure.Repositories
         private readonly MasterDataService _masterDataService;
         private readonly ITenantAuthorizationService _tenantAuthorizationService;
         private readonly IGenericDataRepository<Assessment> _assessmentRepository;
+        private readonly IGenericDataRepository<AssessmentStock> _stockRepository;
+        private readonly IGenericDataRepository<AssessmentManufacturingMaterial> _manufacturingMaterialRepository;
+        private readonly IGenericDataRepository<AssessmentManufacturingBalances> _manufacturingBalancesRepository;
 
 
         // ====================================================
@@ -39,13 +42,22 @@ namespace ViabilityIQ.Infrastructure.Repositories
         public AssessmentDataValidationService(
             MasterDataService masterDataService,
             ITenantAuthorizationService tenantAuthorizationService,
-            IGenericDataRepository<Assessment> assessmentRepository)
+            IGenericDataRepository<Assessment> assessmentRepository,
+            IGenericDataRepository<AssessmentStock> stockRepository,
+            IGenericDataRepository<AssessmentManufacturingMaterial> manufacturingMaterialRepository,
+            IGenericDataRepository<AssessmentManufacturingBalances> manufacturingBalancesRepository)
         {
             _masterDataService = masterDataService ?? throw new ArgumentNullException(nameof(masterDataService));
             _tenantAuthorizationService = tenantAuthorizationService
                 ?? throw new ArgumentNullException(nameof(tenantAuthorizationService));
             _assessmentRepository = assessmentRepository
                 ?? throw new ArgumentNullException(nameof(assessmentRepository));
+            _stockRepository = stockRepository
+                ?? throw new ArgumentNullException(nameof(stockRepository));
+            _manufacturingMaterialRepository = manufacturingMaterialRepository
+                ?? throw new ArgumentNullException(nameof(manufacturingMaterialRepository));
+            _manufacturingBalancesRepository = manufacturingBalancesRepository
+                ?? throw new ArgumentNullException(nameof(manufacturingBalancesRepository));
         }
 
 
@@ -59,20 +71,11 @@ namespace ViabilityIQ.Infrastructure.Repositories
             // This method USES the dictionary defined above
             string tableName = MapDataTypeToTableName(dataType);  // ← Calls the method below
 
-            try
-            {
-                int count = await _masterDataService.CountAsync(
+            return await _masterDataService.CountAsync(
                 tableName: tableName,  // ← Uses the result
                 keyField: "AssessmentId",
                 keyValue: assessmentId
             );
-
-                return count;
-            }
-            catch (Exception )
-            {
-                throw;
-            }
         }
 
 
@@ -97,15 +100,8 @@ namespace ViabilityIQ.Infrastructure.Repositories
             var assessment = await _assessmentRepository.GetByIdAsync(assessmentId)
                 ?? throw new InvalidOperationException($"Assessment {assessmentId} was not found.");
             var hasStock = assessment.AssessmentModeId == (int)AssessmentMode.Manufacturing
-                ? await _masterDataService.CountAsync(
-                    "tblAssessmentManufacturingMaterials",
-                    "AssessmentId",
-                    assessmentId) > 0
-                  || await _masterDataService.CountAsync(
-                    "tblAssessmentManufacturingBalances",
-                    "AssessmentId",
-                    assessmentId) > 0
-                : await DataTypeExistsAsync(assessmentId, "Stock");
+                ? await HasManufacturingStockDataAsync(assessmentId)
+                : await HasStockDataAsync(assessmentId);
 
             return new AssessmentDataStatus
             {
@@ -128,6 +124,45 @@ namespace ViabilityIQ.Infrastructure.Repositories
             return count > 0;
         }
 
+        private async Task<bool> HasStockDataAsync(long assessmentId)
+        {
+            var stockItems = await _stockRepository.GetByFieldAsync("AssessmentId", assessmentId);
+            return stockItems.Any(item =>
+                item.Active
+                && (item.OpeningBalance != 0
+                    || item.StandardUnitCost != 0
+                    || item.SameMonthlyAmount != 0
+                    || item.MonthlyValues.Any(value => value != 0)
+                    || item.MonthlyClosingStockValues.Any(value => value.GetValueOrDefault() != 0)
+                    || item.MonthlyProductionUnits.Any(value => value != 0)));
+        }
+
+        private async Task<bool> HasManufacturingStockDataAsync(long assessmentId)
+        {
+            var materials = await _manufacturingMaterialRepository.GetByFieldAsync(
+                "AssessmentId", assessmentId);
+            if (materials.Any(item =>
+                    item.Active
+                    && (item.OpeningQuantity != 0
+                        || item.OpeningValue != 0
+                        || item.TotalNoVAT != 0
+                        || item.TotalWithVAT != 0
+                        || item.MonthlyPurchaseQuantities.Any(value => value != 0)
+                        || item.MonthlyPurchaseValues.Any(value => value != 0)
+                        || item.MonthlyClosingQuantities.Any(value => value != 0))))
+            {
+                return true;
+            }
+
+            var balances = await _manufacturingBalancesRepository.GetByFieldAsync(
+                "AssessmentId", assessmentId);
+            return balances.Any(item =>
+                item.Active
+                && (item.OpeningWorkInProgress != 0
+                    || item.OpeningFinishedGoods != 0
+                    || item.MonthlyClosingWorkInProgress.Any(value => value != 0)
+                    || item.MonthlyClosingFinishedGoods.Any(value => value != 0)));
+        }
 
         
     }

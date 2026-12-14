@@ -34,6 +34,7 @@ public static class TenantRoleCodes
     public const string Owner = "TENANT_OWNER";
     public const string Administrator = "TENANT_ADMIN";
     public const string BranchManager = "BRANCH_MANAGER";
+    public const string RegionalManager = "REGIONAL_MANAGER";
     public const string Viewer = "VIEWER";
     public const string BillingManager = "BILLING_MANAGER";
 }

@@ -15,7 +15,8 @@ namespace ViabilityIQ.Shared.DataModels
     {
         [Key] public long AssessmentExpenseId { get; set; }
         public long AssessmentId { get; set; }
-        public long ExpenseItemId { get; set; }
+        public long? ExpenseItemId { get; set; }
+        public string? ExpenseItemName { get; set; }
         public long ExpenseTypeId { get; set; }
         public bool IsDirectorWages { get; set; }
         public bool IsDirectProductionCost { get; set; }

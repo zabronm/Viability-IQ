@@ -2,6 +2,25 @@
    MARBLE GRADIENT ACCORDION STYLES
    ======================================== */
 
+.cashflow-assessment-number {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid #b7d8ce;
+    border-radius: 999px;
+    background: #e9f5f0;
+    color: #174f42;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.cashflow-assessment-number i {
+    font-size: 1rem;
+}
+
 .custom-professional-accordion {
     margin-top: 1rem;
 }

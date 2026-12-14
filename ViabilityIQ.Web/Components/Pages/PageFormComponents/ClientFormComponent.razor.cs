@@ -11,14 +11,19 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
     public partial class ClientFormComponent
     {
         [Inject] private IGenericDataRepository<Client>? clientRepository { get; set; }
+        [Inject] private IGenericDataRepository<Business>? businessRepository { get; set; }
         [Inject] private OffCanvasStateService? OffcanvasService { get; set; } = default!;
         [Inject] private ILogger<ClientFormComponent> Logger { get; set; } = default!;
 
         [Parameter] public long ClientId { get; set; } = 0;
 
         private Client clientModel = new();
+        private Business firstBusinessModel = new();
         private bool isProcessingData = false;
         private bool isRowActive = true;
+        private bool firstBusinessPending;
+        private string? firstBusinessValidationMessage;
+        private bool showFirstBusinessSection => clientModel.ClientId == 0 || firstBusinessPending;
 
         protected override async Task OnParametersSetAsync()
         {
@@ -41,6 +46,7 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                     {
                         clientModel = existingRecord;
                         isRowActive = clientModel.Active;
+                        firstBusinessPending = false;
                     }
                 }
                 finally
@@ -57,48 +63,61 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
 
             try
             {
-                var isNewRecord = clientModel.ClientId == 0;
+                firstBusinessValidationMessage = null;
+                if (firstBusinessPending
+                    && (string.IsNullOrWhiteSpace(firstBusinessModel.BusinessName)
+                        || firstBusinessModel.BusinessSectorId <= 0))
+                {
+                    firstBusinessValidationMessage = "Enter the first business name and select its sector.";
+                    await OffcanvasService!.PublishResultAsync(
+                        SaveResult.Failed(firstBusinessValidationMessage));
+                    return;
+                }
+
                 clientModel.Active = isRowActive;
 
-                bool executionOutcome = await clientRepository!.SaveAsync(clientModel);
-                if (executionOutcome)
+                if (clientModel.ClientId == 0)
                 {
-                    var clientName = clientModel.FullName;
-                    var saveResult = isNewRecord
-                        ? SaveResult.SavedAndNew(
-                            clientModel,
-                            $"{clientName} added successfully")
-                        : SaveResult.SavedAndClose(
-                            clientModel,
-                            $"{clientName} updated successfully");
-
-                    await OffcanvasService!.PublishResultAsync(saveResult);
-
-                    if (saveResult.ClearForm)
+                    var clientSaved = await clientRepository!.SaveAsync(clientModel);
+                    if (!clientSaved)
                     {
-                        ResetForm();
+                        await OffcanvasService!.PublishResultAsync(
+                            SaveResult.Failed("The client could not be saved."));
+                        return;
                     }
                 }
-                else
+
+                if (firstBusinessPending)
                 {
-                    var saveResult = new SaveResult()
+                    firstBusinessModel.ClientId = clientModel.ClientId;
+                    firstBusinessModel.Active = true;
+                    var businessSaved = await businessRepository!.SaveAsync(firstBusinessModel);
+                    if (!businessSaved)
                     {
-                        Success = false,
-                        ClosePanel = false,
-                        Message = "Error encountered while saving client."
-                    };
-                    await OffcanvasService!.PublishResultAsync(saveResult);
+                        var failedResult = SaveResult.Failed(
+                            "The client was saved, but the first business was not. Retry to save the business; the client will not be duplicated.");
+                        failedResult.RefreshGrid = true;
+                        await OffcanvasService!.PublishResultAsync(failedResult);
+                        return;
+                    }
+
+                    firstBusinessPending = false;
                 }
+
+                var message = firstBusinessModel.BusinessId > 0
+                    ? $"{clientModel.FullName} and {firstBusinessModel.BusinessName} registered successfully."
+                    : $"{clientModel.FullName} updated successfully.";
+                await OffcanvasService!.PublishResultAsync(
+                    SaveResult.SavedAndClose(clientModel, message));
             }
             catch (Exception ex)
             {
                 Logger.LogError(ex, "Client save failed for client {ClientId}", ClientId);
-                var saveResult = new SaveResult()
-                {
-                    Success = false,
-                    ClosePanel = false,
-                    Message = "The client could not be saved. Please try again."
-                };
+                var saveResult = SaveResult.Failed(
+                    clientModel.ClientId > 0 && firstBusinessPending
+                        ? "The client was saved, but the first business could not be saved. Retry to save the business; the client will not be duplicated."
+                        : "The client could not be saved. Please try again.");
+                saveResult.RefreshGrid = clientModel.ClientId > 0;
                 await OffcanvasService!.PublishResultAsync(saveResult);
             }
             finally
@@ -132,6 +151,12 @@ namespace ViabilityIQ.Web.Components.Pages.PageFormComponents
                 Remarks = string.Empty,
                 Active = true
             };
+            firstBusinessModel = new Business
+            {
+                Active = true
+            };
+            firstBusinessPending = true;
+            firstBusinessValidationMessage = null;
             isRowActive = true;
         }
     }

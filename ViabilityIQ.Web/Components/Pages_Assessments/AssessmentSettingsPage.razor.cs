@@ -193,7 +193,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                         new CanvasRequest
                         {
                             Title = ActivePanelTitle,
-                            Width = 400,
+                            Width = 450,
                             ComponentType = typeof(SalesCategoryFormComponent),
                             Parameters = new
                             {
@@ -213,7 +213,7 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                         new CanvasRequest
                         {
                             Title = ActivePanelTitle,
-                            Width = 500,
+                            Width = 400,
                             ComponentType = typeof(AssessmentLoanFormComponent),
                             Parameters = new
                             {
@@ -266,6 +266,26 @@ namespace ViabilityIQ.Web.Components.Pages_Assessments
                     catch (Exception ex)
                     {
                         _Toast.ShowError($"Opening balances were saved, but the assessment could not be refreshed: {ex.Message}", sessionService!.AppTitle);
+                        return;
+                    }
+                }
+                else if (refName == "VAT-UPDATE")
+                {
+                    try
+                    {
+                        var refreshedAssessment = await DataRepository.GetByIdAsync(ActiveAssessmentId);
+                        if (refreshedAssessment is null)
+                        {
+                            _Toast.ShowError("The VAT rate was saved, but the updated assessment could not be reloaded.", sessionService!.AppTitle);
+                            return;
+                        }
+
+                        Model = refreshedAssessment;
+                        PopulateDataModels();
+                    }
+                    catch (Exception ex)
+                    {
+                        _Toast.ShowError($"The VAT rate was saved, but the assessment could not be refreshed: {ex.Message}", sessionService!.AppTitle);
                         return;
                     }
                 }

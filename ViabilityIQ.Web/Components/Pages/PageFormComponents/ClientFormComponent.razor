@@ -30,7 +30,7 @@
                 </div>
 
                 <div class="viq-form-field">
-                    <label for="clientTypeId">Client Type / Category <span class="viq-required">*</span></label>
+                    <label>Client Type / Category <span class="viq-required">*</span></label>
                     <DDLookupComponent SourceKey="DDLookupEnums.ClientTypes" @bind-Value="clientModel.ClientTypeId" />
                     <ValidationMessage For="() => clientModel.ClientTypeId" class="viq-form-validation" />
                 </div>
@@ -51,6 +51,47 @@
                 </div>
             </div>
         </section>
+
+        @if (showFirstBusinessSection)
+        {
+            <section class="viq-form-section">
+                <div class="viq-form-section-heading">
+                    <span><i class="bi bi-buildings"></i></span>
+                    <div>
+                        <h3>First business</h3>
+                        <p>The client and this business will be saved together as separate linked records.</p>
+                    </div>
+                </div>
+                <div class="viq-form-grid viq-form-grid-2">
+                    <div class="viq-form-field viq-form-span-2">
+                        <label for="firstBusinessName">Business name <span class="viq-required">*</span></label>
+                        <InputText id="firstBusinessName" class="viq-form-control"
+                                   @bind-Value="firstBusinessModel.BusinessName" />
+                    </div>
+                    <div class="viq-form-field viq-form-span-2">
+                        <label>Business sector <span class="viq-required">*</span></label>
+                        <DDLookupComponent SourceKey="DDLookupEnums.Sectors"
+                                           @bind-Value="firstBusinessModel.BusinessSectorId" />
+                    </div>
+                </div>
+                <div class="viq-toggle-grid">
+                    <label class="viq-toggle-card" for="firstBusinessRegistered">
+                        <span><strong>Registered business</strong><small>Formal business registration</small></span>
+                        <InputCheckbox id="firstBusinessRegistered" class="viq-switch"
+                                       @bind-Value="firstBusinessModel.IsRegistered" />
+                    </label>
+                    <label class="viq-toggle-card" for="firstBusinessVat">
+                        <span><strong>VAT registered</strong><small>Registered for value-added tax</small></span>
+                        <InputCheckbox id="firstBusinessVat" class="viq-switch"
+                                       @bind-Value="firstBusinessModel.IsVATRegistered" />
+                    </label>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(firstBusinessValidationMessage))
+                {
+                    <div class="viq-form-validation-summary" role="alert">@firstBusinessValidationMessage</div>
+                }
+            </section>
+        }
 
         <section class="viq-form-section">
             <div class="viq-form-section-heading"><span><i class="bi bi-geo-alt"></i></span><div><h3>Physical address</h3><p>Primary residential or operating address.</p></div></div>
@@ -87,7 +128,15 @@
         <div class="viq-form-actions">
             <button type="submit" class="viq-button viq-button-primary" disabled="@isProcessingData">
                 @if (isProcessingData) { <span class="spinner-border spinner-border-sm" role="status"></span><span>Saving...</span> }
-                else { <i class="bi bi-check2-square"></i><span>@(ClientId == 0 ? "Add Client" : "Update Client")</span> }
+                else
+                {
+                    <i class="bi bi-check2-square"></i>
+                    <span>@(clientModel.ClientId == 0
+                        ? "Register Client and Business"
+                        : firstBusinessPending
+                            ? "Retry First Business"
+                            : "Update Client")</span>
+                }
             </button>
         </div>
     </EditForm>

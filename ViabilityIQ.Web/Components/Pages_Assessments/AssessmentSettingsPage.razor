@@ -56,6 +56,12 @@
                             @onclick="() => ActiveTab = AssumptionTab.FundingAssets">
                         <i class="bi bi-building"></i><span>Funding &amp; Assets</span>
                     </button>
+                    <button type="button" role="tab"
+                            aria-selected="@(ActiveTab == AssumptionTab.ImportData)"
+                            class="assets-tab @(ActiveTab == AssumptionTab.ImportData ? "active" : null)"
+                            @onclick="() => ActiveTab = AssumptionTab.ImportData">
+                        <i class="bi bi-file-earmark-arrow-up"></i><span>Import Data</span>
+                    </button>
                 </div>
 
                 <div class="assets-tab-content" role="tabpanel">
@@ -88,7 +94,7 @@
                                 </div>
                             </section>
 
-                            <div class="assumption-hover-card mb-5">
+                            <div class="assumption-hover-card mb-3">
                                 <SalesCategoryListComponent @ref="SalesCategoryListRef"
                                                             AssessmentId="@ActiveAssessmentId"
                                                             OnEditRequested='(id) => OpenConfigurationPanel("SALES-CATEGORY", id)' />
@@ -128,7 +134,7 @@
                                         <div class="alert alert-info h-100 mb-0">
                                             <h3 class="h6"><i class="bi bi-people me-1"></i> Director wages</h3>
                                             <p class="mb-2">Enter combined director remuneration as an expense and mark the line as <strong>Director wages</strong>. This keeps payroll in the same monthly expense and cashflow workflow for every assessment mode.</p>
-                                            <NavLink class="btn btn-success btn-sm" href="@($"/assessment/expenses/{ActiveAssessmentId}")">
+                                            <NavLink class="btn btn-outline-primary btn-sm" href="@($"/assessment/expenses/{ActiveAssessmentId}")">
                                                 Open Expenses
                                             </NavLink>
                                         </div>
@@ -175,6 +181,17 @@
                                 </div>
                             </div>
                             break;
+
+                        case AssumptionTab.ImportData:
+                            <section class="assumptions-section-heading">
+                                <div>
+                                    <span>Accounting data</span>
+                                    <h2>Import data</h2>
+                                    <p>Prepare, validate and add sales, expenses, assets or stock data from a CSV or Excel file.</p>
+                                </div>
+                            </section>
+                            <AssessmentDataImportPage AssessmentId="@ActiveAssessmentId" />
+                            break;
                     }
                 </div>
             </section>
@@ -190,7 +207,7 @@
     }
 </ZabOffCanvas>
 
-<footer class="py-0 bg-light mt-3"><BFooter /></footer>
+<BFooter />
 
 @code {
     private AssumptionTab ActiveTab { get; set; } = AssumptionTab.OpeningPosition;
@@ -210,6 +227,7 @@
         OpeningPosition,
         SalesWorkingCapital,
         ExpensesVat,
-        FundingAssets
+        FundingAssets,
+        ImportData
     }
 }

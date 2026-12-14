@@ -100,11 +100,19 @@
                 </div>
 
                 <div class="viq-form-field viq-form-span-2">
-                    <label>Asset type <span class="viq-required">*</span></label>
-                    <DDLookupComponent SourceKey="DDLookupEnums.AssetTypes"
-                                       @bind-Value="FormModel.AssetTypeId"
-                                       Placeholder="Select Asset Type" />
-                    <ValidationMessage For="@(() => FormModel.AssetTypeId)" class="viq-form-validation" />
+                    <label for="assetCategory">Asset category <span class="viq-required">*</span></label>
+                    <InputSelect TValue="long?" id="assetCategory" class="viq-form-control"
+                                 required
+                                 Value="FormModel.AssetCategoryId"
+                                 ValueChanged="OnAssetCategoryChangedAsync"
+                                 ValueExpression="() => FormModel.AssetCategoryId">
+                        <option value="">Select asset category</option>
+                        @foreach (var category in AssetCategories)
+                        {
+                            <option value="@category.AssetCategoryId">@category.CategoryName</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => FormModel.AssetCategoryId)" class="viq-form-validation" />
                 </div>
             </div>
         </section>

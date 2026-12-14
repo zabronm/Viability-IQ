@@ -35,17 +35,35 @@
                     <span><i class="bi bi-card-heading" aria-hidden="true"></i></span>
                     <div>
                         <h3>Category details</h3>
-                        <p>Name and classify this source of income.</p>
+                        <p>Select a product/service category configured in System Settings.</p>
                     </div>
                 </header>
 
                 <div class="viq-form-grid viq-form-grid-2">
                     <div class="viq-form-field viq-form-span-2">
-                        <label for="salesCategoryName">Sales category name <span class="viq-required">*</span></label>
-                        <input id="salesCategoryName" type="text" class="viq-form-control"
-                               placeholder="e.g. Retail Goods, Services"
-                               @bind-value="Model.AssessmentSalesCategoryName" />
+                        <label for="salesCategoryName">Product/service category <span class="viq-required">*</span></label>
+                        <select id="salesCategoryName" class="viq-form-control"
+                                value="@SelectedProductCategoryId"
+                                @onchange="OnProductCategoryChanged">
+                            <option value="0">Select product/service category …</option>
+                            @foreach (var category in ProductCategories)
+                            {
+                                <option value="@category.ProductCategoryId">@category.ProductCategoryName</option>
+                            }
+                        </select>
                         <ValidationMessage For="() => Model.AssessmentSalesCategoryName" class="viq-form-validation" />
+                        @if (ProductCategories.Count == 0)
+                        {
+                            <small class="viq-form-validation">
+                                No active product/service categories are configured. Add one in System Settings first.
+                            </small>
+                        }
+                        else if (AssessmentSalesCategoryId > 0 && SelectedProductCategoryId == 0)
+                        {
+                            <small class="viq-form-validation">
+                                This existing category is not in active Settings categories. Select a configured category before saving.
+                            </small>
+                        }
                     </div>
 
                     <div class="viq-form-field viq-form-span-2">
